@@ -1,0 +1,22 @@
+services:
+  # Servicio inicial independiente (Etapa 1) para validar despliegue, red aislada y límites de recursos.
+  # En las Etapas 2-6 se reemplazarán/añadirán switch, controller, backend y frontend.
+  smoke-api:
+    image: python:3.9-slim
+    container_name: netcontrol-smoke
+    command: ["python", "-m", "http.server", "8001"]
+    ports:
+      - "${BACKEND_PORT:-8010}:8001"
+    environment:
+      - APP_NAME=${APP_NAME:-NETCONTROL}
+      - APP_ENV=${APP_ENV:-development}
+    mem_limit: 128m
+    cpus: 0.5
+    networks:
+      - netcontrol-net
+    restart: unless-stopped
+
+networks:
+  netcontrol-net:
+    name: netcontrol-net
+    driver: bridge

@@ -1,0 +1,415 @@
+# Roadmap de implementación de NETCONTROL
+
+## 1. Estrategia
+
+El desarrollo se realizará por etapas incrementales. Cada etapa debe
+terminar con una evidencia verificable antes de comenzar la siguiente.
+
+La prioridad es demostrar primero una red SDN funcional. El frontend
+avanzado, la monitorización y las funciones inteligentes se incorporarán
+después.
+
+## 2. Roadmap general
+
+  -----------------------------------------------------------------------
+  Etapa                   Nombre                  Resultado
+  ----------------------- ----------------------- -----------------------
+  0                       Análisis y viabilidad   Arquitectura y
+                                                  compatibilidad
+                                                  confirmadas
+
+  1                       Entorno de desarrollo   Docker, WSL2 y
+                                                  repositorio preparados
+
+  2                       Laboratorio de red      Topología pequeña
+                                                  operativa
+
+  3                       Controlador SDN         Comunicación OpenFlow
+                                                  funcional
+
+  4                       Backend API             Operaciones REST
+                                                  integradas
+
+  5                       Políticas de red        Reglas aplicadas y
+                                                  verificadas
+
+  6                       Frontend                Panel de administración
+                                                  funcional
+
+  7                       Observabilidad          Métricas, dashboards y
+                                                  eventos
+
+  8                       Seguridad y auditoría   Roles, permisos y
+                                                  trazabilidad
+
+  9                       Experimentos            Comparación tradicional
+                                                  vs. SDN
+
+  10                      Documentación y entrega Informe, manual y
+                                                  demostración
+  -----------------------------------------------------------------------
+
+## 3. Etapa 0 --- Análisis y viabilidad técnica
+
+### Tareas
+
+-   [x] Confirmar alcance y funcionalidades obligatorias.
+-   [x] Verificar Docker Desktop y WSL2 en Windows 11.
+-   [x] Comprobar disponibilidad de las capacidades de red requeridas.
+-   [x] Validar compatibilidad entre Mininet, Open vSwitch, controlador
+    y OpenFlow.
+-   [x] Elegir versión del controlador.
+-   [x] Definir una topología mínima.
+-   [x] Estimar consumo de RAM, CPU y almacenamiento.
+-   [x] Documentar limitaciones y alternativa de ejecución Linux si WSL2
+    no es suficiente.
+
+### Prueba de salida
+
+Debe existir una decisión técnica documentada sobre dónde se ejecutarán
+Mininet y Open vSwitch. No se continúa suponiendo que Docker Desktop
+permite todas las operaciones de red necesarias.
+
+## 4. Etapa 1 --- Preparación del entorno
+
+### Tareas
+
+-   [x] Instalar Docker Desktop.
+-   [x] Habilitar el backend WSL2.
+-   [x] Instalar o preparar una distribución Ubuntu para desarrollo.
+-   [x] Instalar Git.
+-   [x] Crear el repositorio NETCONTROL.
+-   [x] Definir estructura de directorios.
+-   [x] Crear archivo de configuración de recursos.
+-   [x] Crear un Docker Compose inicial para servicios independientes.
+-   [x] Configurar variables de entorno.
+-   [x] Documentar comandos de inicio y apagado.
+
+### Prueba de salida
+
+-   Docker ejecuta un contenedor de prueba.
+-   Docker Compose inicia y detiene un servicio.
+-   El repositorio contiene la estructura inicial.
+-   Los límites de recursos están documentados.
+
+## 5. Etapa 2 --- Laboratorio de red
+
+### Topología inicial
+
+Empezar con:
+
+-   Un controlador SDN.
+-   Un switch Open vSwitch.
+-   Dos hosts.
+-   Un enlace de control.
+-   Dos enlaces de datos.
+-   Una red aislada para pruebas.
+
+### Tareas
+
+-   [ ] Crear la topología en Mininet.
+-   [ ] Iniciar Open vSwitch.
+-   [ ] Asignar direcciones IP a los hosts.
+-   [ ] Verificar interfaces y enlaces.
+-   [ ] Probar conectividad inicial.
+-   [ ] Guardar la definición de topología.
+-   [ ] Crear un procedimiento para reconstruir el laboratorio.
+
+### Prueba de salida
+
+Los dos hosts pueden comunicarse a través del switch en las condiciones
+definidas. Se conserva evidencia de la topología y de las pruebas.
+
+## 6. Etapa 3 --- Integración del controlador SDN
+
+### Tareas
+
+-   [ ] Desplegar Ryu o el controlador seleccionado.
+-   [ ] Configurar la versión compatible de OpenFlow.
+-   [ ] Conectar Open vSwitch con el controlador.
+-   [ ] Verificar el establecimiento de la conexión.
+-   [ ] Consultar switches conectados.
+-   [ ] Consultar estadísticas disponibles.
+-   [ ] Implementar una aplicación/controlador mínimo de prueba.
+-   [ ] Registrar errores de conexión.
+
+### Prueba de salida
+
+El controlador reconoce el switch y puede consultar información del
+plano de datos.
+
+## 7. Etapa 4 --- Backend REST con FastAPI
+
+### Tareas
+
+-   [ ] Crear proyecto FastAPI.
+-   [ ] Definir configuración mediante variables de entorno.
+-   [ ] Implementar manejo uniforme de errores.
+-   [ ] Crear módulo de integración con el controlador.
+-   [ ] Implementar consulta de estado del controlador.
+-   [ ] Implementar consulta de topología.
+-   [ ] Implementar consulta de dispositivos.
+-   [ ] Documentar endpoints con OpenAPI.
+-   [ ] Crear pruebas unitarias.
+-   [ ] Crear pruebas de integración.
+
+### Endpoints iniciales sugeridos
+
+  Método   Endpoint                      Propósito
+  -------- ----------------------------- ------------------------
+  GET      `/api/v1/health`              Estado del backend
+  GET      `/api/v1/controller/status`   Estado del controlador
+  GET      `/api/v1/topology`            Topología
+  GET      `/api/v1/nodes`               Dispositivos
+  GET      `/api/v1/flows`               Reglas conocidas
+  GET      `/api/v1/events`              Eventos
+
+### Prueba de salida
+
+La API devuelve datos reales del laboratorio y diferencia errores de
+indisponibilidad de respuestas válidas.
+
+## 8. Etapa 5 --- Gestión de políticas
+
+### Tareas
+
+-   [ ] Definir el modelo de política.
+-   [ ] Validar origen, destino, acción y prioridad.
+-   [ ] Implementar creación de política.
+-   [ ] Traducir la política a la operación compatible del controlador.
+-   [ ] Verificar que la regla esté instalada.
+-   [ ] Implementar consulta de reglas.
+-   [ ] Implementar eliminación de política.
+-   [ ] Verificar la eliminación.
+-   [ ] Registrar resultados.
+-   [ ] Definir procedimiento de restauración del estado inicial.
+
+### Prueba de salida
+
+Una política de prueba cambia la conectividad de forma verificable. Al
+eliminarla o revertirla, se recupera el comportamiento esperado.
+
+## 9. Etapa 6 --- Frontend
+
+### Tareas
+
+-   [ ] Crear aplicación React.
+-   [ ] Implementar autenticación visual.
+-   [ ] Crear dashboard general.
+-   [ ] Mostrar estado del controlador.
+-   [ ] Representar topología.
+-   [ ] Crear inventario de dispositivos.
+-   [ ] Crear módulo de políticas.
+-   [ ] Mostrar resultados y errores de operaciones.
+-   [ ] Crear vista de eventos.
+-   [ ] Implementar actualización periódica o mecanismo de actualización
+    en tiempo real.
+
+### Prueba de salida
+
+El administrador puede consultar la topología y gestionar una política
+desde el panel sin ejecutar comandos manualmente.
+
+## 10. Etapa 7 --- Observabilidad
+
+### Tareas
+
+-   [ ] Seleccionar métricas disponibles.
+-   [ ] Implementar recolección desde fuentes verificables.
+-   [ ] Desplegar Prometheus.
+-   [ ] Configurar objetivos de recolección.
+-   [ ] Desplegar Grafana.
+-   [ ] Crear dashboard de tráfico.
+-   [ ] Crear dashboard de disponibilidad.
+-   [ ] Registrar eventos de desconexión.
+-   [ ] Definir umbrales de alerta.
+-   [ ] Documentar intervalos y fuentes de las métricas.
+
+### Prueba de salida
+
+Se visualizan métricas reales con marcas de tiempo y fuente
+identificable.
+
+## 11. Etapa 8 --- Seguridad y auditoría
+
+### Tareas
+
+-   [ ] Implementar autenticación.
+-   [ ] Implementar roles administrador y observador.
+-   [ ] Proteger operaciones de modificación.
+-   [ ] Validar entradas de políticas.
+-   [ ] Registrar usuario y resultado de cada cambio.
+-   [ ] Evitar exponer credenciales en el repositorio.
+-   [ ] Configurar secretos mediante variables de entorno.
+-   [ ] Probar accesos autorizados y rechazados.
+
+### Prueba de salida
+
+Un observador puede consultar, pero no modificar políticas. Las
+operaciones administrativas quedan registradas.
+
+## 12. Etapa 9 --- Experimentos y evaluación
+
+### Experimentos mínimos
+
+**Experimento A: configuración de política** - Establecer conectividad
+inicial. - Aplicar una política mediante el método tradicional. - Medir
+tiempo y verificar resultado. - Restaurar estado inicial. - Aplicar
+política mediante SDN. - Medir tiempo y verificar resultado.
+
+**Experimento B: bloqueo y recuperación** - Medir conectividad
+inicial. - Bloquear el flujo de prueba. - Verificar el comportamiento. -
+Retirar la política. - Medir el tiempo de recuperación.
+
+**Experimento C: monitorización** - Generar tráfico de prueba
+controlado. - Registrar métricas. - Comparar los valores observados con
+la actividad generada.
+
+### Variables a registrar
+
+-   Tiempo de configuración.
+-   Tiempo de aplicación.
+-   Tiempo de recuperación.
+-   Latencia.
+-   Pérdida de paquetes.
+-   Throughput.
+-   Número de operaciones manuales.
+-   Resultado de cada prueba.
+
+### Reglas metodológicas
+
+-   Mantener la misma topología y condiciones iniciales.
+-   Repetir cada prueba varias veces.
+-   Registrar versiones y configuración.
+-   Separar resultados medidos de interpretaciones.
+-   No afirmar que SDN es superior en todos los indicadores sin
+    evidencia.
+
+### Prueba de salida
+
+Informe de resultados con tablas, gráficos, metodología y conclusiones
+sustentadas.
+
+## 13. Etapa 10 --- Documentación y entrega
+
+### Tareas
+
+-   [ ] Documentar arquitectura física y lógica.
+-   [ ] Documentar topología y direccionamiento.
+-   [ ] Documentar instalación.
+-   [ ] Documentar variables de entorno.
+-   [ ] Documentar endpoints.
+-   [ ] Documentar casos de uso.
+-   [ ] Incorporar diagramas.
+-   [ ] Adjuntar evidencias de pruebas.
+-   [ ] Preparar manual de usuario.
+-   [ ] Preparar presentación.
+-   [ ] Grabar demostración.
+-   [ ] Verificar que otra persona pueda reproducir el laboratorio.
+
+### Prueba de salida
+
+Un evaluador puede desplegar el laboratorio y repetir los experimentos
+utilizando la documentación.
+
+## 14. Orden de implementación recomendado
+
+No desarrollar todos los módulos simultáneamente. El orden crítico es:
+
+1.  Compatibilidad del entorno.
+2.  Topología Mininet/Open vSwitch.
+3.  Controlador y OpenFlow.
+4.  FastAPI conectado al controlador.
+5.  Aplicación y verificación de políticas.
+6.  Frontend.
+7.  Monitorización.
+8.  Seguridad y auditoría.
+9.  Experimentos.
+10. Documentación final.
+
+## 15. Priorización por alcance
+
+### Obligatorio para una primera versión funcional
+
+-   Laboratorio de red reproducible.
+-   Controlador SDN.
+-   Open vSwitch y OpenFlow.
+-   FastAPI.
+-   Consulta de topología.
+-   Creación y eliminación verificable de políticas.
+-   Pruebas de conectividad.
+
+### Ampliación recomendada
+
+-   Frontend React.
+-   Prometheus y Grafana.
+-   Autenticación y roles.
+-   Auditoría.
+-   QoS.
+
+### Ampliación opcional
+
+-   Detección de anomalías.
+-   Machine Learning.
+-   Alta disponibilidad.
+-   Múltiples controladores.
+-   Gestión distribuida.
+
+## 16. Hitos de control
+
+  Hito   Condición para aprobar
+  ------ ---------------------------------------
+  H1     Entorno de ejecución validado
+  H2     Hosts conectados mediante OVS
+  H3     Controlador conectado por OpenFlow
+  H4     API consulta datos reales
+  H5     Política aplicada y verificada
+  H6     Panel administra la política
+  H7     Métricas visibles
+  H8     Experimentos comparativos completados
+  H9     Documentación reproducible
+
+## 17. Riesgos y mitigaciones
+
+  -----------------------------------------------------------------------
+  Riesgo                  Impacto                 Mitigación
+  ----------------------- ----------------------- -----------------------
+  Limitaciones de red de  Alto                    Validar antes de
+  WSL2                                            desarrollar; usar Linux
+                                                  compatible si es
+                                                  necesario
+
+  Incompatibilidad de     Alto                    Fijar y documentar
+  versiones OpenFlow                              versiones compatibles
+
+  Consumo excesivo de RAM Alto                    Topología mínima y
+                                                  servicios opcionales
+
+  API del controlador     Medio                   Crear adaptador propio
+  insuficiente                                    y probar operaciones
+                                                  tempranamente
+
+  Métricas incompletas    Medio                   Definir fuentes e
+                                                  indicadores antes de
+                                                  crear dashboards
+
+  Resultados no           Alto                    Automatizar pruebas y
+  reproducibles                                   registrar configuración
+
+  Reglas que dejan el     Medio                   Mantener acceso de
+  laboratorio inaccesible                         administración separado
+                                                  y procedimiento de
+                                                  reversión
+  -----------------------------------------------------------------------
+
+## 18. Definición de terminado
+
+Una funcionalidad se considera terminada cuando:
+
+-   Está implementada y documentada.
+-   Tiene pruebas relevantes.
+-   Maneja errores.
+-   No informa éxito sin verificación.
+-   Respeta los permisos definidos.
+-   Puede demostrarse en el laboratorio.
+-   Sus cambios son reproducibles.
