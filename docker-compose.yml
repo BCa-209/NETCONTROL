@@ -1,9 +1,54 @@
 services:
-  # Servicio inicial independiente (Etapa 1) para validar despliegue, red aislada y límites de recursos.
-  # En las Etapas 2-6 se reemplazarán/añadirán switch, controller, backend y frontend.
+  controller:
+    build:
+      context: ./controller
+      dockerfile: Dockerfile
+    container_name: netcontrol-controller
+    ports:
+      - "${RYU_REST_PORT:-8081}:8080"
+      - "${RYU_OF_PORT:-6653}:6653"
+    environment:
+      - CONTROLLER_PORT=${CONTROLLER_PORT:-6653}
+      - RYU_INTERNAL_REST_PORT=8080
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/stats/switches"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    mem_limit: 256m
+    cpus: 0.5
+    networks:
+      - netcontrol-net
+    restart: unless-stopped
+
+  switch:
+    build:
+      context: ./switch
+      dockerfile: Dockerfile
+    container_name: netcontrol-switch
+    privileged: true
+    depends_on:
+      controller:
+        condition: service_healthy
+    volumes:
+      - /lib/modules:/lib/modules:ro
+    environment:
+      - TOPOLOGY_MODE=${TOPOLOGY_MODE:-controller}
+      - CONTROLLER_HOST=${CONTROLLER_HOST:-controller}
+      - CONTROLLER_PORT=${CONTROLLER_PORT:-6653}
+      - OPENFLOW_VERSION=${OPENFLOW_VERSION:-OpenFlow13}
+    mem_limit: 512m
+    cpus: 1.0
+    networks:
+      - netcontrol-net
+    restart: unless-stopped
+
+  # Servicio de prueba de Etapa 1 (opcional bajo perfil smoke)
   smoke-api:
     image: python:3.9-slim
     container_name: netcontrol-smoke
+    profiles: ["smoke"]
     command: ["python", "-m", "http.server", "8001"]
     ports:
       - "${BACKEND_PORT:-8010}:8001"

@@ -107,13 +107,13 @@ Empezar con:
 
 ### Tareas
 
--   [ ] Crear la topología en Mininet.
--   [ ] Iniciar Open vSwitch.
--   [ ] Asignar direcciones IP a los hosts.
--   [ ] Verificar interfaces y enlaces.
--   [ ] Probar conectividad inicial.
--   [ ] Guardar la definición de topología.
--   [ ] Crear un procedimiento para reconstruir el laboratorio.
+-   [x] Crear la topología en Mininet.
+-   [x] Iniciar Open vSwitch.
+-   [x] Asignar direcciones IP a los hosts.
+-   [x] Verificar interfaces y enlaces.
+-   [x] Probar conectividad inicial.
+-   [x] Guardar la definición de topología.
+-   [x] Crear un procedimiento para reconstruir el laboratorio.
 
 ### Prueba de salida
 
@@ -124,14 +124,14 @@ definidas. Se conserva evidencia de la topología y de las pruebas.
 
 ### Tareas
 
--   [ ] Desplegar Ryu o el controlador seleccionado.
--   [ ] Configurar la versión compatible de OpenFlow.
--   [ ] Conectar Open vSwitch con el controlador.
--   [ ] Verificar el establecimiento de la conexión.
--   [ ] Consultar switches conectados.
--   [ ] Consultar estadísticas disponibles.
--   [ ] Implementar una aplicación/controlador mínimo de prueba.
--   [ ] Registrar errores de conexión.
+-   [x] Desplegar Ryu o el controlador seleccionado.
+-   [x] Configurar la versión compatible de OpenFlow.
+-   [x] Conectar Open vSwitch con el controlador.
+-   [x] Verificar el establecimiento de la conexión.
+-   [x] Consultar switches conectados.
+-   [x] Consultar estadísticas disponibles.
+-   [x] Implementar una aplicación/controlador mínimo de prueba.
+-   [x] Registrar errores de conexión.
 
 ### Prueba de salida
 
