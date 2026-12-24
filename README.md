@@ -1,75 +1,61 @@
 # NETCONTROL
 
-Plataforma académica de administración, monitorización y automatización de redes mediante APIs REST y SDN (OpenFlow 1.3, Open vSwitch, Mininet, Ryu, FastAPI y React).
+Plataforma académica de administración, monitorización y automatización de redes mediante APIs REST y SDN (OpenFlow 1.3, Open vSwitch, Mininet, Ryu, FastAPI, React, Prometheus y Grafana).
 
 ## Estructura del repositorio
 
 ```text
 NETCONTROL/
-├── backend/            # API REST con FastAPI (Etapa 4+)
-├── client/             # Scripts auxiliares de cliente / pruebas de host
-├── controller/         # Controlador SDN Ryu 4.34 / OpenFlow 1.3 (Etapa 3+)
-├── docs/               # Documentación, casos de uso, roadmap y evidencias
-├── frontend/           # Panel web React (Etapa 6+)
-├── server/             # Scripts auxiliares de servidor / pruebas de tráfico
-├── switch/             # Topología Mininet y Open vSwitch (Etapa 2+)
+├── backend/            # API REST FastAPI, JWT/RBAC, SQLite audit y /metrics
+├── client/             # Directorio reservado para scripts de cliente
+├── controller/         # Controlador SDN Ryu 4.34 (OpenFlow 1.3)
+├── docs/               # Documentación, manuales, casos de uso y evidencias
+├── experiments/        # Scripts y resultados de experimentos comparativos
+├── frontend/           # Panel web React + Nginx proxy
+├── monitoring/         # Configuración de Prometheus, alertas y dashboards Grafana
+├── server/             # Directorio reservado para scripts de servidor
+├── switch/             # Topología Mininet + Open vSwitch 2.17.12
 ├── .env.example        # Plantilla de variables de entorno
 ├── .gitignore          # Exclusiones de Git (incluye .env y datos locales)
-└── docker-compose.yml  # Orquestación de servicios y límites de recursos
+└── docker-compose.yml  # Orquestación completa de los 6 servicios
 ```
 
 ## Requisitos previos
 
-- Windows 11 con WSL2 habilitado (`docker-desktop`).
-- Docker Desktop (`>= 28.x`) con backend WSL2.
-- Git (`>= 2.x`).
+- Windows 11 con WSL2 habilitado (`docker-desktop`) o host Linux con Docker + módulo `openvswitch`.
+- Docker Desktop `>= 28.x` y Git `>= 2.x`.
 
-## Configuración inicial
+## Inicio rápido
 
-1. Copiar la plantilla de variables de entorno (si aún no existe `.env`):
+1. Crear `.env` desde la plantilla:
    ```powershell
    Copy-Item .env.example .env
    ```
-2. Ajustar puertos en `.env` si hubiera conflictos en el host (por defecto: `BACKEND_PORT=8010`, `FRONTEND_PORT=5173`, `RYU_REST_PORT=8081`, `RYU_OF_PORT=6653`).
+2. Construir e iniciar toda la plataforma:
+   ```powershell
+   docker compose up -d --build
+   ```
+3. Verificar estado, laboratorio y pruebas unitarias:
+   ```powershell
+   docker compose ps
+   docker compose exec -T switch /app/verify_lab.sh
+   docker compose exec -T backend pytest -v
+   ```
 
-## Comandos de inicio y apagado
+## Accesos de la plataforma
 
-- **Iniciar servicios en segundo plano:**
-  ```powershell
-  docker compose up -d
-  ```
-- **Verificar estado y consumo de recursos:**
-  ```powershell
-  docker compose ps
-  docker stats --no-stream
-  ```
-- **Ver logs:**
-  ```powershell
-  docker compose logs -f
-  ```
-- **Verificar el laboratorio de red (OVS + Mininet + ping h1 <-> h2):**
-  ```powershell
-  docker compose exec switch /app/verify_lab.sh
-  ```
-- **Reconstruir la topología del laboratorio:**
-  ```powershell
-  docker compose restart switch
-  ```
-- **Detener y limpiar contenedores/red:**
-  ```powershell
-  docker compose down
-  ```
+| Servicio | URL | Credenciales por defecto (`.env`) |
+|---|---|---|
+| Panel Web (React) | `http://localhost:5173` | `admin` / `admin123` · `observer` / `observer123` |
+| API REST (Swagger) | `http://localhost:8010/docs` | Token Bearer (`/api/v1/auth/login`) |
+| Controlador Ryu REST | `http://localhost:8081/stats/switches` | — |
+| Prometheus | `http://localhost:9090` | — |
+| Grafana | `http://localhost:3000` | `admin` / `admin` |
 
-## Límites de recursos configurados
+## Comandos de operación
 
-Para mantener el consumo de Docker/WSL2 controlado (por debajo del límite recomendado de 4 GB de RAM):
+- **Apagar servicios (conservando volumen de auditoría):** `docker compose down`
+- **Reconstruir topología Mininet/OVS:** `docker compose restart switch`
+- **Ejecutar experimentos comparativos:** `powershell -ExecutionPolicy Bypass -File experiments\run_experiments.ps1`
 
-| Servicio | Límite RAM (`mem_limit`) | Límite CPU (`cpus`) | Etapa |
-|---|---|---|---|
-| `smoke-api` (servicio inicial) | `128m` | `0.5` | Etapa 1 |
-| `switch` (Mininet + OVS) | `512m` (planificado) | `1.0` (planificado) | Etapa 2 |
-| `controller` (Ryu 4.34) | `256m` (planificado) | `0.5` (planificado) | Etapa 3 |
-| `backend` (FastAPI) | `256m` (planificado) | `0.5` (planificado) | Etapa 4 |
-| `frontend` (React) | `128m` (planificado) | `0.5` (planificado) | Etapa 6 |
-
-La documentación completa se encuentra en [`docs/`](docs/README.md).
+Para la guía completa de arquitectura, endpoints y usuario, consultar [Manual de instalación y usuario](docs/13_manual_usuario_y_despliegue.md).

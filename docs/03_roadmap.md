@@ -298,18 +298,18 @@ sustentadas.
 
 ### Tareas
 
--   [ ] Documentar arquitectura física y lógica.
--   [ ] Documentar topología y direccionamiento.
--   [ ] Documentar instalación.
--   [ ] Documentar variables de entorno.
--   [ ] Documentar endpoints.
--   [ ] Documentar casos de uso.
--   [ ] Incorporar diagramas.
--   [ ] Adjuntar evidencias de pruebas.
--   [ ] Preparar manual de usuario.
--   [ ] Preparar presentación.
+-   [x] Documentar arquitectura física y lógica.
+-   [x] Documentar topología y direccionamiento.
+-   [x] Documentar instalación.
+-   [x] Documentar variables de entorno.
+-   [x] Documentar endpoints.
+-   [x] Documentar casos de uso.
+-   [x] Incorporar diagramas.
+-   [x] Adjuntar evidencias de pruebas.
+-   [x] Preparar manual de usuario.
+-   [x] Preparar presentación.
 -   [ ] Grabar demostración.
--   [ ] Verificar que otra persona pueda reproducir el laboratorio.
+-   [x] Verificar que otra persona pueda reproducir el laboratorio.
 
 ### Prueba de salida
 
