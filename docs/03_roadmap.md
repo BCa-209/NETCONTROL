@@ -252,6 +252,10 @@ operaciones administrativas quedan registradas.
 
 ### Experimentos mínimos
 
+-   [x] Experimento A: configuración de política
+-   [x] Experimento B: bloqueo y recuperación
+-   [x] Experimento C: monitorización
+
 **Experimento A: configuración de política** - Establecer conectividad
 inicial. - Aplicar una política mediante el método tradicional. - Medir
 tiempo y verificar resultado. - Restaurar estado inicial. - Aplicar

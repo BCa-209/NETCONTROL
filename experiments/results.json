@@ -1,0 +1,84 @@
+﻿{
+    "timestamp":  "2026-12-24T17:05:06.6412001Z",
+    "environment":  {
+                        "topology":  "1 OVS switch (s1, OpenFlow13), 2 hosts (h1 10.0.0.1, h2 10.0.0.2), Ryu 4.34",
+                        "iterations":  3
+                    },
+    "experiment_a":  [
+                         {
+                             "iteration":  1,
+                             "traditional_apply_ms":  403.13,
+                             "traditional_blocked_loss_pct":  100,
+                             "traditional_restored_loss_pct":  0,
+                             "traditional_manual_ops":  2,
+                             "sdn_apply_ms":  27.07,
+                             "sdn_verified":  true,
+                             "sdn_blocked_loss_pct":  100,
+                             "sdn_restored_loss_pct":  0,
+                             "sdn_manual_ops":  1
+                         },
+                         {
+                             "iteration":  2,
+                             "traditional_apply_ms":  484.56,
+                             "traditional_blocked_loss_pct":  100,
+                             "traditional_restored_loss_pct":  0,
+                             "traditional_manual_ops":  2,
+                             "sdn_apply_ms":  28.55,
+                             "sdn_verified":  true,
+                             "sdn_blocked_loss_pct":  100,
+                             "sdn_restored_loss_pct":  0,
+                             "sdn_manual_ops":  1
+                         },
+                         {
+                             "iteration":  3,
+                             "traditional_apply_ms":  395.21,
+                             "traditional_blocked_loss_pct":  100,
+                             "traditional_restored_loss_pct":  0,
+                             "traditional_manual_ops":  2,
+                             "sdn_apply_ms":  31.19,
+                             "sdn_verified":  true,
+                             "sdn_blocked_loss_pct":  100,
+                             "sdn_restored_loss_pct":  0,
+                             "sdn_manual_ops":  1
+                         }
+                     ],
+    "experiment_b":  [
+                         {
+                             "iteration":  1,
+                             "baseline_loss_pct":  0,
+                             "baseline_avg_rtt_ms":  0.081,
+                             "blocked_loss_pct":  100,
+                             "recovery_total_ms":  246.86,
+                             "recovered_loss_pct":  0,
+                             "recovered_rtt_ms":  0.231
+                         },
+                         {
+                             "iteration":  2,
+                             "baseline_loss_pct":  0,
+                             "baseline_avg_rtt_ms":  0.049,
+                             "blocked_loss_pct":  100,
+                             "recovery_total_ms":  231.68,
+                             "recovered_loss_pct":  0,
+                             "recovered_rtt_ms":  0.675
+                         },
+                         {
+                             "iteration":  3,
+                             "baseline_loss_pct":  0,
+                             "baseline_avg_rtt_ms":  0.043,
+                             "blocked_loss_pct":  100,
+                             "recovery_total_ms":  265.84,
+                             "recovered_loss_pct":  0,
+                             "recovered_rtt_ms":  0.241
+                         }
+                     ],
+    "experiment_c":  {
+                         "iperf_bytes_sent":  24465899520,
+                         "iperf_mbps_sent":  39144.21,
+                         "iperf_bytes_received":  24458559488,
+                         "iperf_mbps_received":  38797.68,
+                         "ovs_port1_rx_bytes_delta":  24501346605,
+                         "ovs_port1_rx_packets_delta":  555079,
+                         "ovs_port1_tx_bytes_delta":  26267932,
+                         "ovs_port1_tx_packets_delta":  397994
+                     }
+}
