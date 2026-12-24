@@ -142,16 +142,16 @@ plano de datos.
 
 ### Tareas
 
--   [ ] Crear proyecto FastAPI.
--   [ ] Definir configuración mediante variables de entorno.
--   [ ] Implementar manejo uniforme de errores.
--   [ ] Crear módulo de integración con el controlador.
--   [ ] Implementar consulta de estado del controlador.
--   [ ] Implementar consulta de topología.
--   [ ] Implementar consulta de dispositivos.
--   [ ] Documentar endpoints con OpenAPI.
--   [ ] Crear pruebas unitarias.
--   [ ] Crear pruebas de integración.
+-   [x] Crear proyecto FastAPI.
+-   [x] Definir configuración mediante variables de entorno.
+-   [x] Implementar manejo uniforme de errores.
+-   [x] Crear módulo de integración con el controlador.
+-   [x] Implementar consulta de estado del controlador.
+-   [x] Implementar consulta de topología.
+-   [x] Implementar consulta de dispositivos.
+-   [x] Documentar endpoints con OpenAPI.
+-   [x] Crear pruebas unitarias.
+-   [x] Crear pruebas de integración.
 
 ### Endpoints iniciales sugeridos
 

@@ -1,0 +1,123 @@
+"""Pruebas unitarias para los endpoints de NETCONTROL API."""
+
+from fastapi.testclient import TestClient
+
+from app.main import app, get_ryu_client
+from app.ryu_client import ControllerResponseError, ControllerUnavailableError
+
+
+class FakeRyuClient:
+    """Mock del cliente Ryu para pruebas unitarias aisladas."""
+
+    base_url = "http://fake-controller:8080"
+
+    async def get_switches(self):
+        return [1]
+
+    async def get_flows(self, dpid: int):
+        return [{"priority": 1, "match": {"in_port": 1}, "actions": ["OUTPUT:2"]}]
+
+    async def get_topology_switches(self):
+        return [{"dpid": "0000000000000001", "ports": [{"port_no": "00000001", "name": "s1-eth1"}]}]
+
+    async def get_topology_links(self):
+        return []
+
+    async def get_topology_hosts(self):
+        return [{"mac": "00:00:00:00:00:01", "ipv4": ["10.0.0.1"], "port": {"dpid": "0000000000000001", "port_no": "00000001"}}]
+
+
+class UnavailableRyuClient:
+    """Simula indisponibilidad total del controlador SDN."""
+
+    base_url = "http://unreachable:8080"
+
+    async def get_switches(self):
+        raise ControllerUnavailableError("Controlador inaccesible")
+
+    async def get_topology_switches(self):
+        raise ControllerUnavailableError("Controlador inaccesible")
+
+
+class BadResponseRyuClient:
+    """Simula respuesta HTTP inválida del controlador SDN."""
+
+    base_url = "http://bad-controller:8080"
+
+    async def get_switches(self):
+        raise ControllerResponseError("HTTP 500 desde Ryu")
+
+
+def test_health():
+    client = TestClient(app)
+    res = client.get("/api/v1/health")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "ok"
+    assert body["app_name"] == "NETCONTROL"
+
+
+def test_controller_status_connected():
+    app.dependency_overrides[get_ryu_client] = lambda: FakeRyuClient()
+    try:
+        client = TestClient(app)
+        res = client.get("/api/v1/controller/status")
+        assert res.status_code == 200
+        body = res.json()
+        assert body["status"] == "connected"
+        assert body["switches_count"] == 1
+        assert body["switch_ids"] == [1]
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_controller_status_unavailable_returns_503_and_logs_event():
+    app.dependency_overrides[get_ryu_client] = lambda: UnavailableRyuClient()
+    try:
+        client = TestClient(app)
+        res = client.get("/api/v1/controller/status")
+        assert res.status_code == 503
+        body = res.json()
+        assert body["code"] == "CONTROLLER_UNAVAILABLE"
+
+        events_res = client.get("/api/v1/events")
+        assert events_res.status_code == 200
+        events_body = events_res.json()
+        assert events_body["total"] >= 1
+        assert events_body["events"][0]["level"] == "ERROR"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_controller_bad_response_returns_502():
+    app.dependency_overrides[get_ryu_client] = lambda: BadResponseRyuClient()
+    try:
+        client = TestClient(app)
+        res = client.get("/api/v1/controller/status")
+        assert res.status_code == 502
+        assert res.json()["code"] == "CONTROLLER_BAD_RESPONSE"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_topology_and_nodes_and_flows():
+    app.dependency_overrides[get_ryu_client] = lambda: FakeRyuClient()
+    try:
+        client = TestClient(app)
+
+        topo = client.get("/api/v1/topology")
+        assert topo.status_code == 200
+        assert len(topo.json()["switches"]) == 1
+        assert len(topo.json()["hosts"]) == 1
+
+        nodes = client.get("/api/v1/nodes")
+        assert nodes.status_code == 200
+        assert nodes.json()["total_switches"] == 1
+        assert nodes.json()["total_hosts"] == 1
+
+        flows = client.get("/api/v1/flows")
+        assert flows.status_code == 200
+        assert flows.json()["total_flows"] == 1
+        assert "1" in flows.json()["flows_by_switch"]
+    finally:
+        app.dependency_overrides.clear()
