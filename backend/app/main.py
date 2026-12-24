@@ -1,11 +1,18 @@
 """Punto de entrada de la API REST de NETCONTROL (FastAPI)."""
 
 from datetime import datetime, timezone
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from app.audit import audit_store
+from app.auth import (
+    authenticate_user,
+    create_access_token,
+    get_current_user,
+    require_admin,
+)
 from app.config import settings
 from app.events import event_store
 from app.metrics import metrics_collector
@@ -20,20 +27,24 @@ from app.ryu_client import (
     RyuClient,
 )
 from app.schemas import (
+    AuditResponse,
     ControllerStatusResponse,
     ErrorResponse,
     EventsResponse,
     FlowsResponse,
     HealthResponse,
     HostNode,
+    LoginRequest,
     NodesResponse,
     PoliciesResponse,
     PolicyCreate,
     PolicyRecord,
     PolicyResetResponse,
     SwitchNode,
+    TokenResponse,
     TopologyLink,
     TopologyResponse,
+    UserInfo,
 )
 
 app = FastAPI(
@@ -102,12 +113,49 @@ async def health_check() -> HealthResponse:
     )
 
 
+@app.post("/api/v1/auth/login", response_model=TokenResponse, tags=["Autenticación"])
+async def login(payload: LoginRequest) -> TokenResponse:
+    """Autentica usuario y emite un token JWT con su rol."""
+    account = authenticate_user(payload.username, payload.password)
+    if account is None:
+        audit_store.record(
+            username=payload.username,
+            role="unknown",
+            operation="LOGIN",
+            resource="auth",
+            result="DENIED",
+            detail="Credenciales inválidas",
+        )
+        raise HTTPException(status_code=401, detail="Credenciales inválidas")
+
+    token = create_access_token(account.username, account.role)
+    audit_store.record(
+        username=account.username,
+        role=account.role,
+        operation="LOGIN",
+        resource="auth",
+        result="SUCCESS",
+        detail="Sesión iniciada",
+    )
+    return TokenResponse(
+        access_token=token,
+        user=UserInfo(username=account.username, role=account.role),
+    )
+
+
+@app.get("/api/v1/auth/me", response_model=UserInfo, tags=["Autenticación"])
+async def get_me(user: Dict[str, str] = Depends(get_current_user)) -> UserInfo:
+    """Devuelve el usuario autenticado y su rol."""
+    return UserInfo(username=user["username"], role=user["role"])
+
+
 @app.get(
     "/api/v1/controller/status",
     response_model=ControllerStatusResponse,
     tags=["Controlador SDN"],
 )
 async def controller_status(
+    _user: Dict[str, str] = Depends(get_current_user),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> ControllerStatusResponse:
     """Consulta la disponibilidad del controlador SDN y los switches conectados."""
@@ -123,6 +171,7 @@ async def controller_status(
 
 @app.get("/api/v1/topology", response_model=TopologyResponse, tags=["Topología"])
 async def get_topology(
+    _user: Dict[str, str] = Depends(get_current_user),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> TopologyResponse:
     """Obtiene la topología real (switches, hosts y enlaces) desde Ryu."""
@@ -157,6 +206,7 @@ async def get_topology(
 
 @app.get("/api/v1/nodes", response_model=NodesResponse, tags=["Topología"])
 async def get_nodes(
+    _user: Dict[str, str] = Depends(get_current_user),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> NodesResponse:
     """Lista los dispositivos conocidos (switches y hosts) en el plano de datos."""
@@ -187,6 +237,7 @@ async def get_nodes(
 
 @app.get("/api/v1/flows", response_model=FlowsResponse, tags=["OpenFlow"])
 async def get_flows(
+    _user: Dict[str, str] = Depends(get_current_user),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> FlowsResponse:
     """Consulta las reglas OpenFlow instaladas en cada switch conectado."""
@@ -209,6 +260,7 @@ async def get_flows(
 @app.get("/api/v1/events", response_model=EventsResponse, tags=["Eventos"])
 async def get_events(
     limit: int = Query(default=50, ge=1, le=200),
+    _user: Dict[str, str] = Depends(get_current_user),
 ) -> EventsResponse:
     """Devuelve los eventos operativos registrados por el backend."""
     items = event_store.list_events(limit=limit)
@@ -223,6 +275,7 @@ async def get_events(
 )
 async def create_policy(
     payload: PolicyCreate,
+    user: Dict[str, str] = Depends(require_admin),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> PolicyRecord:
     """Crea, instala en OpenFlow y verifica en el switch una política de comunicación."""
@@ -233,6 +286,14 @@ async def create_policy(
             source="policies",
             message=f"Switch dpid={payload.dpid} no conectado al intentar crear '{payload.name}'",
             resource=f"switch:{payload.dpid}",
+        )
+        audit_store.record(
+            username=user["username"],
+            role=user["role"],
+            operation="CREATE_POLICY",
+            resource=f"switch:{payload.dpid}",
+            result="FAILED",
+            detail=f"Switch dpid={payload.dpid} no conectado",
         )
         raise HTTPException(
             status_code=404,
@@ -252,6 +313,14 @@ async def create_policy(
             message=f"Política '{payload.name}' enviada pero no verificada en dpid={payload.dpid}",
             resource=f"policy:{policy_id}",
         )
+        audit_store.record(
+            username=user["username"],
+            role=user["role"],
+            operation="CREATE_POLICY",
+            resource=f"policy:{policy_id}",
+            result="FAILED",
+            detail="Regla no verificada en el plano de datos",
+        )
         raise HTTPException(
             status_code=502,
             detail="La regla fue enviada al controlador pero no pudo verificarse en el switch",
@@ -265,20 +334,30 @@ async def create_policy(
         status="active",
     )
     policy_store.save(record)
+    detail_msg = (
+        f"Política '{record.name}' ({record.action} {record.src_ip}->{record.dst_ip} "
+        f"proto={record.protocol} prio={record.priority}) verificada en dpid={record.dpid}"
+    )
     event_store.add(
         level="INFO",
         source="policies",
-        message=(
-            f"Política '{record.name}' ({record.action} {record.src_ip}->{record.dst_ip} "
-            f"proto={record.protocol} prio={record.priority}) verificada en dpid={record.dpid}"
-        ),
+        message=detail_msg,
         resource=f"policy:{record.id}",
+    )
+    audit_store.record(
+        username=user["username"],
+        role=user["role"],
+        operation="CREATE_POLICY",
+        resource=f"policy:{record.id}",
+        result="SUCCESS",
+        detail=detail_msg,
     )
     return record
 
 
 @app.get("/api/v1/policies", response_model=PoliciesResponse, tags=["Políticas"])
 async def list_policies(
+    _user: Dict[str, str] = Depends(get_current_user),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> PoliciesResponse:
     """Lista las políticas registradas y correlaciona su presencia en el plano de datos."""
@@ -308,6 +387,7 @@ async def list_policies(
 @app.delete("/api/v1/policies/{policy_id}", tags=["Políticas"])
 async def delete_policy(
     policy_id: int,
+    user: Dict[str, str] = Depends(require_admin),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> dict:
     """Elimina una política del switch y verifica su retirada del plano de datos."""
@@ -326,6 +406,14 @@ async def delete_policy(
             message=f"No se pudo verificar la eliminación de la política '{record.name}'",
             resource=f"policy:{policy_id}",
         )
+        audit_store.record(
+            username=user["username"],
+            role=user["role"],
+            operation="DELETE_POLICY",
+            resource=f"policy:{policy_id}",
+            result="FAILED",
+            detail="Regla aún presente tras eliminación",
+        )
         raise HTTPException(
             status_code=502,
             detail="La regla sigue presente en el switch tras solicitar su eliminación",
@@ -338,6 +426,14 @@ async def delete_policy(
         message=f"Política '{record.name}' eliminada y verificada en dpid={record.dpid}",
         resource=f"policy:{policy_id}",
     )
+    audit_store.record(
+        username=user["username"],
+        role=user["role"],
+        operation="DELETE_POLICY",
+        resource=f"policy:{policy_id}",
+        result="SUCCESS",
+        detail=f"Política '{record.name}' eliminada de dpid={record.dpid}",
+    )
     return {"detail": "Política eliminada y verificada", "id": policy_id, "verified": True}
 
 
@@ -347,6 +443,7 @@ async def delete_policy(
     tags=["Políticas"],
 )
 async def reset_policies(
+    user: Dict[str, str] = Depends(require_admin),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> PolicyResetResponse:
     """Revierte todas las políticas gestionadas por NETCONTROL y verifica el estado limpio."""
@@ -370,6 +467,14 @@ async def reset_policies(
             all_clean = False
 
     if not all_clean:
+        audit_store.record(
+            username=user["username"],
+            role=user["role"],
+            operation="RESET_POLICIES",
+            resource="policies:reset",
+            result="FAILED",
+            detail="Reglas residuales detectadas",
+        )
         raise HTTPException(
             status_code=502,
             detail="Algunas reglas permanecieron en el switch tras la reversión",
@@ -382,11 +487,31 @@ async def reset_policies(
         message=f"Reversión completada: {removed} políticas eliminadas",
         resource="policies:reset",
     )
+    audit_store.record(
+        username=user["username"],
+        role=user["role"],
+        operation="RESET_POLICIES",
+        resource="policies:reset",
+        result="SUCCESS",
+        detail=f"{removed} políticas eliminadas",
+    )
     return PolicyResetResponse(
         removed_count=removed,
         verified=True,
         timestamp=datetime.now(timezone.utc),
     )
+
+
+@app.get("/api/v1/audit", response_model=AuditResponse, tags=["Auditoría"])
+async def list_audit_logs(
+    limit: int = Query(default=100, ge=1, le=500),
+    username: Optional[str] = Query(default=None),
+    operation: Optional[str] = Query(default=None),
+    _admin: Dict[str, str] = Depends(require_admin),
+) -> AuditResponse:
+    """Consulta el historial persistente de auditoría administrativa (solo administrador)."""
+    logs = audit_store.list_logs(limit=limit, username=username, operation=operation)
+    return AuditResponse(logs=logs, total=len(logs))
 
 
 @app.get("/metrics", include_in_schema=False)
@@ -403,6 +528,7 @@ async def prometheus_metrics(
 
 @app.get("/api/v1/metrics/summary", tags=["Observabilidad"])
 async def metrics_summary(
+    _user: Dict[str, str] = Depends(get_current_user),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> dict:
     """Resumen JSON de métricas reales recolectadas desde el plano de datos."""

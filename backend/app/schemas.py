@@ -127,3 +127,35 @@ class PolicyResetResponse(BaseModel):
     removed_count: int
     verified: bool
     timestamp: datetime
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserInfo(BaseModel):
+    username: str
+    role: Literal["administrador", "observador"]
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserInfo
+
+
+class AuditLogItem(BaseModel):
+    id: int
+    username: str
+    role: str
+    operation: str
+    resource: str
+    result: str
+    detail: Optional[str] = None
+    timestamp: datetime
+
+
+class AuditResponse(BaseModel):
+    logs: List[AuditLogItem]
+    total: int

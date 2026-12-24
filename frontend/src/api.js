@@ -1,9 +1,23 @@
 const BASE = "/api/v1";
 
+let authToken = null;
+
+export function setAuthToken(token) {
+  authToken = token;
+}
+
 async function request(path, options = {}) {
+  const headers = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
+
   const response = await fetch(`${BASE}${path}`, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options,
+    headers,
   });
 
   const text = await response.text();
@@ -18,12 +32,19 @@ async function request(path, options = {}) {
     const message =
       (data && (data.detail || data.message)) ||
       `Error HTTP ${response.status}`;
-    throw new Error(message);
+    const err = new Error(message);
+    err.status = response.status;
+    throw err;
   }
   return data;
 }
 
 export const api = {
+  login: (username, password) =>
+    request("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
   getHealth: () => request("/health"),
   getControllerStatus: () => request("/controller/status"),
   getTopology: () => request("/topology"),
@@ -35,4 +56,5 @@ export const api = {
   deletePolicy: (id) => request(`/policies/${id}`, { method: "DELETE" }),
   resetPolicies: () => request("/policies/reset", { method: "POST" }),
   getEvents: (limit = 50) => request(`/events?limit=${limit}`),
+  getAudit: (limit = 100) => request(`/audit?limit=${limit}`),
 };

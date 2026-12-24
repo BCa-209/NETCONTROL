@@ -2,8 +2,13 @@
 
 from fastapi.testclient import TestClient
 
+from app.auth import get_current_user
 from app.main import app, get_ryu_client
 from app.ryu_client import ControllerResponseError, ControllerUnavailableError
+
+
+def _fake_admin():
+    return {"username": "admin", "role": "administrador"}
 
 
 class FakeRyuClient:
@@ -62,6 +67,7 @@ def test_health():
 
 def test_controller_status_connected():
     app.dependency_overrides[get_ryu_client] = lambda: FakeRyuClient()
+    app.dependency_overrides[get_current_user] = _fake_admin
     try:
         client = TestClient(app)
         res = client.get("/api/v1/controller/status")
@@ -76,6 +82,7 @@ def test_controller_status_connected():
 
 def test_controller_status_unavailable_returns_503_and_logs_event():
     app.dependency_overrides[get_ryu_client] = lambda: UnavailableRyuClient()
+    app.dependency_overrides[get_current_user] = _fake_admin
     try:
         client = TestClient(app)
         res = client.get("/api/v1/controller/status")
@@ -94,6 +101,7 @@ def test_controller_status_unavailable_returns_503_and_logs_event():
 
 def test_controller_bad_response_returns_502():
     app.dependency_overrides[get_ryu_client] = lambda: BadResponseRyuClient()
+    app.dependency_overrides[get_current_user] = _fake_admin
     try:
         client = TestClient(app)
         res = client.get("/api/v1/controller/status")
@@ -105,6 +113,7 @@ def test_controller_bad_response_returns_502():
 
 def test_topology_and_nodes_and_flows():
     app.dependency_overrides[get_ryu_client] = lambda: FakeRyuClient()
+    app.dependency_overrides[get_current_user] = _fake_admin
     try:
         client = TestClient(app)
 

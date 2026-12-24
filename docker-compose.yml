@@ -59,6 +59,15 @@ services:
       - APP_ENV=${APP_ENV:-development}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - CONTROLLER_REST_URL=${CONTROLLER_REST_URL:-http://controller:8080}
+      - DATABASE_PATH=/app/data/netcontrol.db
+      - JWT_SECRET=${JWT_SECRET:-netcontrol-dev-secret-change-me}
+      - JWT_EXPIRE_MINUTES=${JWT_EXPIRE_MINUTES:-60}
+      - ADMIN_USERNAME=${ADMIN_USERNAME:-admin}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - OBSERVER_USERNAME=${OBSERVER_USERNAME:-observer}
+      - OBSERVER_PASSWORD=${OBSERVER_PASSWORD:-observer123}
+    volumes:
+      - netcontrol-data:/app/data
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8001/api/v1/health"]
       interval: 5s
@@ -132,6 +141,9 @@ services:
     networks:
       - netcontrol-net
     restart: unless-stopped
+
+volumes:
+  netcontrol-data:
 
 networks:
   netcontrol-net:

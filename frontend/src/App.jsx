@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { api } from "./api";
+import { api, setAuthToken } from "./api";
 import TopologyView from "./components/TopologyView";
 
 const INITIAL_FORM = {
@@ -15,7 +15,8 @@ const INITIAL_FORM = {
 export default function App() {
   const [user, setUser] = useState(null);
   const [loginUser, setLoginUser] = useState("admin");
-  const [loginRole, setLoginRole] = useState("administrador");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState(null);
   const [tab, setTab] = useState("resumen");
   const [autoRefresh, setAutoRefresh] = useState(true);
 
@@ -25,22 +26,36 @@ export default function App() {
   const [flows, setFlows] = useState(null);
   const [policies, setPolicies] = useState([]);
   const [events, setEvents] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
 
   const [form, setForm] = useState(INITIAL_FORM);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState(null);
 
   const loadAll = useCallback(async () => {
+    if (!user) return;
     try {
-      const [ctrlRes, topoRes, nodesRes, flowsRes, polRes, evRes] =
-        await Promise.allSettled([
-          api.getControllerStatus(),
-          api.getTopology(),
-          api.getNodes(),
-          api.getFlows(),
-          api.getPolicies(),
-          api.getEvents(50),
-        ]);
+      const requests = [
+        api.getControllerStatus(),
+        api.getTopology(),
+        api.getNodes(),
+        api.getFlows(),
+        api.getPolicies(),
+        api.getEvents(50),
+      ];
+      if (user.role === "administrador") {
+        requests.push(api.getAudit(100));
+      }
+
+      const [ctrlRes, topoRes, nodesRes, flowsRes, polRes, evRes, auditRes] =
+        await Promise.allSettled(requests);
+
+      if (ctrlRes.status === "rejected" && ctrlRes.reason?.status === 401) {
+        setAuthToken(null);
+        setUser(null);
+        setLoginError("Sesión expirada. Inicia sesión nuevamente.");
+        return;
+      }
 
       if (ctrlRes.status === "fulfilled") setControllerStatus(ctrlRes.value);
       else setControllerStatus({ status: "disconnected", error: ctrlRes.reason?.message });
@@ -50,10 +65,11 @@ export default function App() {
       if (flowsRes.status === "fulfilled") setFlows(flowsRes.value);
       if (polRes.status === "fulfilled") setPolicies(polRes.value.policies || []);
       if (evRes.status === "fulfilled") setEvents(evRes.value.events || []);
+      if (auditRes && auditRes.status === "fulfilled") setAuditLogs(auditRes.value.logs || []);
     } catch (err) {
       setFeedback({ type: "error", text: err.message });
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -66,11 +82,29 @@ export default function App() {
     return () => clearInterval(id);
   }, [user, autoRefresh, loadAll]);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (!loginUser.trim()) return;
-    setUser({ username: loginUser.trim(), role: loginRole });
-    setFeedback(null);
+    if (!loginUser.trim() || !loginPassword) return;
+    setBusy(true);
+    setLoginError(null);
+    try {
+      const res = await api.login(loginUser.trim(), loginPassword);
+      setAuthToken(res.access_token);
+      setUser(res.user);
+      setLoginPassword("");
+      setFeedback(null);
+    } catch (err) {
+      setLoginError(err.message || "Error al iniciar sesión");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLogout = () => {
+    setAuthToken(null);
+    setUser(null);
+    setAuditLogs([]);
+    setTab("resumen");
   };
 
   const handleCreatePolicy = async (e) => {
@@ -136,6 +170,7 @@ export default function App() {
         <form className="login-card" onSubmit={handleLogin}>
           <h1>NETCONTROL</h1>
           <p className="muted">Plataforma de administración SDN (OpenFlow 1.3)</p>
+          {loginError && <div className="alert alert-err">{loginError}</div>}
           <label>
             Usuario
             <input
@@ -146,14 +181,16 @@ export default function App() {
             />
           </label>
           <label>
-            Rol de sesión (Etapa 6)
-            <select value={loginRole} onChange={(e) => setLoginRole(e.target.value)}>
-              <option value="administrador">Administrador</option>
-              <option value="observador">Observador</option>
-            </select>
+            Contraseña
+            <input
+              type="password"
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              required
+            />
           </label>
-          <button type="submit" className="btn-primary">
-            Ingresar al panel
+          <button type="submit" className="btn-primary" disabled={busy}>
+            {busy ? "Verificando..." : "Ingresar al panel"}
           </button>
         </form>
       </div>
@@ -188,6 +225,11 @@ export default function App() {
           <button className={tab === "eventos" ? "active" : ""} onClick={() => setTab("eventos")}>
             Eventos ({events.length})
           </button>
+          {isAdmin && (
+            <button className={tab === "auditoria" ? "active" : ""} onClick={() => setTab("auditoria")}>
+              Auditoría ({auditLogs.length})
+            </button>
+          )}
         </nav>
 
         <div className="topbar-actions">
@@ -205,7 +247,7 @@ export default function App() {
           <span className="user-tag">
             {user.username} ({user.role})
           </span>
-          <button className="btn-secondary" onClick={() => setUser(null)}>
+          <button className="btn-secondary" onClick={handleLogout}>
             Salir
           </button>
         </div>
@@ -423,7 +465,7 @@ export default function App() {
 
         {tab === "eventos" && (
           <div className="panel">
-            <h3>Eventos operativos y auditoría</h3>
+            <h3>Eventos operativos y conectividad</h3>
             {events.length === 0 ? (
               <p className="muted">Aún no se han registrado eventos.</p>
             ) : (
@@ -447,6 +489,44 @@ export default function App() {
                       </td>
                       <td>{ev.source}</td>
                       <td>{ev.message}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+
+        {tab === "auditoria" && isAdmin && (
+          <div className="panel">
+            <h3>Historial persistente de auditoría</h3>
+            {auditLogs.length === 0 ? (
+              <p className="muted">No hay registros de auditoría aún.</p>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Usuario (Rol)</th>
+                    <th>Operación</th>
+                    <th>Recurso</th>
+                    <th>Resultado</th>
+                    <th>Detalle</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td>{new Date(log.timestamp).toLocaleString()}</td>
+                      <td>{log.username} ({log.role})</td>
+                      <td><code>{log.operation}</code></td>
+                      <td><code>{log.resource}</code></td>
+                      <td>
+                        <span className={`badge ${log.result === "SUCCESS" ? "badge-ok" : "badge-err"}`}>
+                          {log.result}
+                        </span>
+                      </td>
+                      <td>{log.detail || "-"}</td>
                     </tr>
                   ))}
                 </tbody>

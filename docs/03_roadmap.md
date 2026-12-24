@@ -234,14 +234,14 @@ identificable.
 
 ### Tareas
 
--   [ ] Implementar autenticación.
--   [ ] Implementar roles administrador y observador.
--   [ ] Proteger operaciones de modificación.
--   [ ] Validar entradas de políticas.
--   [ ] Registrar usuario y resultado de cada cambio.
--   [ ] Evitar exponer credenciales en el repositorio.
--   [ ] Configurar secretos mediante variables de entorno.
--   [ ] Probar accesos autorizados y rechazados.
+-   [x] Implementar autenticación.
+-   [x] Implementar roles administrador y observador.
+-   [x] Proteger operaciones de modificación.
+-   [x] Validar entradas de políticas.
+-   [x] Registrar usuario y resultado de cada cambio.
+-   [x] Evitar exponer credenciales en el repositorio.
+-   [x] Configurar secretos mediante variables de entorno.
+-   [x] Probar accesos autorizados y rechazados.
 
 ### Prueba de salida
 

@@ -2,8 +2,13 @@
 
 from fastapi.testclient import TestClient
 
+from app.auth import get_current_user, require_admin
 from app.main import app, get_ryu_client
 from app.policies import policy_store
+
+
+def _fake_admin():
+    return {"username": "admin", "role": "administrador"}
 
 
 class StatefulFakeRyuClient:
@@ -34,6 +39,7 @@ def test_policy_validation_rejects_invalid_ip_and_same_endpoints():
     policy_store.clear()
     fake = StatefulFakeRyuClient()
     app.dependency_overrides[get_ryu_client] = lambda: fake
+    app.dependency_overrides[require_admin] = _fake_admin
     try:
         client = TestClient(app)
 
@@ -73,6 +79,8 @@ def test_policy_create_list_delete_and_verify():
     policy_store.clear()
     fake = StatefulFakeRyuClient()
     app.dependency_overrides[get_ryu_client] = lambda: fake
+    app.dependency_overrides[get_current_user] = _fake_admin
+    app.dependency_overrides[require_admin] = _fake_admin
     try:
         client = TestClient(app)
 
@@ -112,6 +120,7 @@ def test_policy_unverified_in_switch_returns_502():
     policy_store.clear()
     fake = StatefulFakeRyuClient(drop_adds=True)
     app.dependency_overrides[get_ryu_client] = lambda: fake
+    app.dependency_overrides[require_admin] = _fake_admin
     try:
         client = TestClient(app)
         res = client.post(
@@ -137,6 +146,7 @@ def test_policy_reset_clears_all():
     policy_store.clear()
     fake = StatefulFakeRyuClient()
     app.dependency_overrides[get_ryu_client] = lambda: fake
+    app.dependency_overrides[require_admin] = _fake_admin
     try:
         client = TestClient(app)
         client.post(
