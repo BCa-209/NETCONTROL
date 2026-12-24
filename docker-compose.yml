@@ -71,6 +71,28 @@ services:
       - netcontrol-net
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: netcontrol-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    mem_limit: 128m
+    cpus: 0.5
+    networks:
+      - netcontrol-net
+    restart: unless-stopped
+
 networks:
   netcontrol-net:
     name: netcontrol-net

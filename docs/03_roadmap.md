@@ -193,16 +193,16 @@ eliminarla o revertirla, se recupera el comportamiento esperado.
 
 ### Tareas
 
--   [ ] Crear aplicación React.
--   [ ] Implementar autenticación visual.
--   [ ] Crear dashboard general.
--   [ ] Mostrar estado del controlador.
--   [ ] Representar topología.
--   [ ] Crear inventario de dispositivos.
--   [ ] Crear módulo de políticas.
--   [ ] Mostrar resultados y errores de operaciones.
--   [ ] Crear vista de eventos.
--   [ ] Implementar actualización periódica o mecanismo de actualización
+-   [x] Crear aplicación React.
+-   [x] Implementar autenticación visual.
+-   [x] Crear dashboard general.
+-   [x] Mostrar estado del controlador.
+-   [x] Representar topología.
+-   [x] Crear inventario de dispositivos.
+-   [x] Crear módulo de políticas.
+-   [x] Mostrar resultados y errores de operaciones.
+-   [x] Crear vista de eventos.
+-   [x] Implementar actualización periódica o mecanismo de actualización
     en tiempo real.
 
 ### Prueba de salida
