@@ -47,6 +47,14 @@ NETCONTROL/
   ```powershell
   docker compose logs -f
   ```
+- **Verificar el laboratorio de red (OVS + Mininet + ping h1 <-> h2):**
+  ```powershell
+  docker compose exec switch /app/verify_lab.sh
+  ```
+- **Reconstruir la topología del laboratorio:**
+  ```powershell
+  docker compose restart switch
+  ```
 - **Detener y limpiar contenedores/red:**
   ```powershell
   docker compose down
