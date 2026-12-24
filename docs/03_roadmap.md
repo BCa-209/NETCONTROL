@@ -173,16 +173,16 @@ indisponibilidad de respuestas válidas.
 
 ### Tareas
 
--   [ ] Definir el modelo de política.
--   [ ] Validar origen, destino, acción y prioridad.
--   [ ] Implementar creación de política.
--   [ ] Traducir la política a la operación compatible del controlador.
--   [ ] Verificar que la regla esté instalada.
--   [ ] Implementar consulta de reglas.
--   [ ] Implementar eliminación de política.
--   [ ] Verificar la eliminación.
--   [ ] Registrar resultados.
--   [ ] Definir procedimiento de restauración del estado inicial.
+-   [x] Definir el modelo de política.
+-   [x] Validar origen, destino, acción y prioridad.
+-   [x] Implementar creación de política.
+-   [x] Traducir la política a la operación compatible del controlador.
+-   [x] Verificar que la regla esté instalada.
+-   [x] Implementar consulta de reglas.
+-   [x] Implementar eliminación de política.
+-   [x] Verificar la eliminación.
+-   [x] Registrar resultados.
+-   [x] Definir procedimiento de restauración del estado inicial.
 
 ### Prueba de salida
 

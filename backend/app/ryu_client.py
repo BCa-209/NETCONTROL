@@ -42,6 +42,22 @@ class RyuClient:
                 f"Respuesta JSON inválida del controlador en {path}"
             ) from exc
 
+    async def _post(self, path: str, payload: Dict[str, Any]) -> Any:
+        url = f"{self.base_url}{path}"
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout) as client:
+                response = await client.post(url, json=payload)
+        except httpx.RequestError as exc:
+            raise ControllerUnavailableError(
+                f"No se pudo conectar con el controlador SDN en {self.base_url}: {exc}"
+            ) from exc
+
+        if response.status_code >= 400:
+            raise ControllerResponseError(
+                f"El controlador respondió con HTTP {response.status_code} en {path}: {response.text}"
+            )
+        return response.text
+
     async def get_switches(self) -> List[int]:
         data = await self._get("/stats/switches")
         return list(data) if isinstance(data, list) else []
@@ -66,3 +82,9 @@ class RyuClient:
             return list(data) if isinstance(data, list) else []
         except ControllerResponseError:
             return []
+
+    async def add_flow_entry(self, payload: Dict[str, Any]) -> None:
+        await self._post("/stats/flowentry/add", payload)
+
+    async def delete_flow_entries(self, payload: Dict[str, Any]) -> None:
+        await self._post("/stats/flowentry/delete", payload)

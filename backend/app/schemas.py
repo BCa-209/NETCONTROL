@@ -1,9 +1,10 @@
 """Esquemas Pydantic para respuestas y errores de la API."""
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from ipaddress import IPv4Address
+from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class ErrorResponse(BaseModel):
@@ -76,3 +77,53 @@ class EventItem(BaseModel):
 class EventsResponse(BaseModel):
     events: List[EventItem]
     total: int
+
+
+class PolicyCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    dpid: int = Field(default=1, ge=1)
+    src_ip: str
+    dst_ip: str
+    action: Literal["allow", "deny"]
+    priority: int = Field(default=100, ge=10, le=65000)
+    protocol: Literal["any", "icmp", "tcp", "udp"] = "any"
+
+    @field_validator("src_ip", "dst_ip")
+    @classmethod
+    def validate_ipv4(cls, value: str) -> str:
+        try:
+            return str(IPv4Address(value.strip()))
+        except ValueError as exc:
+            raise ValueError(f"Dirección IPv4 inválida: {value}") from exc
+
+    @model_validator(mode="after")
+    def validate_distinct_endpoints(self) -> "PolicyCreate":
+        if self.src_ip == self.dst_ip:
+            raise ValueError("La IP de origen y destino no pueden ser iguales")
+        return self
+
+
+class PolicyRecord(BaseModel):
+    id: int
+    cookie: int
+    name: str
+    dpid: int
+    src_ip: str
+    dst_ip: str
+    action: Literal["allow", "deny"]
+    priority: int
+    protocol: Literal["any", "icmp", "tcp", "udp"]
+    verified: bool
+    status: str
+    created_at: datetime
+
+
+class PoliciesResponse(BaseModel):
+    policies: List[PolicyRecord]
+    total: int
+
+
+class PolicyResetResponse(BaseModel):
+    removed_count: int
+    verified: bool
+    timestamp: datetime

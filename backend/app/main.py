@@ -3,11 +3,16 @@
 from datetime import datetime, timezone
 from typing import Dict, List
 
-from fastapi import Depends, FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.events import event_store
+from app.policies import (
+    build_ryu_delete_payload,
+    build_ryu_flow_payload,
+    policy_store,
+)
 from app.ryu_client import (
     ControllerResponseError,
     ControllerUnavailableError,
@@ -21,6 +26,10 @@ from app.schemas import (
     HealthResponse,
     HostNode,
     NodesResponse,
+    PoliciesResponse,
+    PolicyCreate,
+    PolicyRecord,
+    PolicyResetResponse,
     SwitchNode,
     TopologyLink,
     TopologyResponse,
@@ -203,3 +212,177 @@ async def get_events(
     """Devuelve los eventos operativos registrados por el backend."""
     items = event_store.list_events(limit=limit)
     return EventsResponse(events=items, total=len(items))
+
+
+@app.post(
+    "/api/v1/policies",
+    response_model=PolicyRecord,
+    status_code=201,
+    tags=["Políticas"],
+)
+async def create_policy(
+    payload: PolicyCreate,
+    ryu: RyuClient = Depends(get_ryu_client),
+) -> PolicyRecord:
+    """Crea, instala en OpenFlow y verifica en el switch una política de comunicación."""
+    switches = await ryu.get_switches()
+    if payload.dpid not in switches:
+        event_store.add(
+            level="ERROR",
+            source="policies",
+            message=f"Switch dpid={payload.dpid} no conectado al intentar crear '{payload.name}'",
+            resource=f"switch:{payload.dpid}",
+        )
+        raise HTTPException(
+            status_code=404,
+            detail=f"El switch dpid={payload.dpid} no está conectado al controlador",
+        )
+
+    policy_id, cookie = policy_store.allocate_ids()
+    flow_payload = build_ryu_flow_payload(payload, cookie)
+    await ryu.add_flow_entry(flow_payload)
+
+    flows = await ryu.get_flows(payload.dpid)
+    verified = any(flow.get("cookie") == cookie for flow in flows)
+    if not verified:
+        event_store.add(
+            level="ERROR",
+            source="policies",
+            message=f"Política '{payload.name}' enviada pero no verificada en dpid={payload.dpid}",
+            resource=f"policy:{policy_id}",
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="La regla fue enviada al controlador pero no pudo verificarse en el switch",
+        )
+
+    record = policy_store.make_record(
+        policy_id=policy_id,
+        cookie=cookie,
+        payload=payload,
+        verified=True,
+        status="active",
+    )
+    policy_store.save(record)
+    event_store.add(
+        level="INFO",
+        source="policies",
+        message=(
+            f"Política '{record.name}' ({record.action} {record.src_ip}->{record.dst_ip} "
+            f"proto={record.protocol} prio={record.priority}) verificada en dpid={record.dpid}"
+        ),
+        resource=f"policy:{record.id}",
+    )
+    return record
+
+
+@app.get("/api/v1/policies", response_model=PoliciesResponse, tags=["Políticas"])
+async def list_policies(
+    ryu: RyuClient = Depends(get_ryu_client),
+) -> PoliciesResponse:
+    """Lista las políticas registradas y correlaciona su presencia en el plano de datos."""
+    stored = policy_store.list_all()
+    if not stored:
+        return PoliciesResponse(policies=[], total=0)
+
+    flows_cache: Dict[int, set] = {}
+    updated: List[PolicyRecord] = []
+    for record in stored:
+        if record.dpid not in flows_cache:
+            flows = await ryu.get_flows(record.dpid)
+            flows_cache[record.dpid] = {f.get("cookie") for f in flows}
+        is_present = record.cookie in flows_cache[record.dpid]
+        updated.append(
+            record.model_copy(
+                update={
+                    "verified": is_present,
+                    "status": "active" if is_present else "missing_in_switch",
+                }
+            )
+        )
+
+    return PoliciesResponse(policies=updated, total=len(updated))
+
+
+@app.delete("/api/v1/policies/{policy_id}", tags=["Políticas"])
+async def delete_policy(
+    policy_id: int,
+    ryu: RyuClient = Depends(get_ryu_client),
+) -> dict:
+    """Elimina una política del switch y verifica su retirada del plano de datos."""
+    record = policy_store.get(policy_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"Política {policy_id} no encontrada")
+
+    await ryu.delete_flow_entries(build_ryu_delete_payload(record.dpid, record.cookie))
+
+    flows = await ryu.get_flows(record.dpid)
+    still_present = any(flow.get("cookie") == record.cookie for flow in flows)
+    if still_present:
+        event_store.add(
+            level="ERROR",
+            source="policies",
+            message=f"No se pudo verificar la eliminación de la política '{record.name}'",
+            resource=f"policy:{policy_id}",
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="La regla sigue presente en el switch tras solicitar su eliminación",
+        )
+
+    policy_store.remove(policy_id)
+    event_store.add(
+        level="INFO",
+        source="policies",
+        message=f"Política '{record.name}' eliminada y verificada en dpid={record.dpid}",
+        resource=f"policy:{policy_id}",
+    )
+    return {"detail": "Política eliminada y verificada", "id": policy_id, "verified": True}
+
+
+@app.post(
+    "/api/v1/policies/reset",
+    response_model=PolicyResetResponse,
+    tags=["Políticas"],
+)
+async def reset_policies(
+    ryu: RyuClient = Depends(get_ryu_client),
+) -> PolicyResetResponse:
+    """Revierte todas las políticas gestionadas por NETCONTROL y verifica el estado limpio."""
+    current = policy_store.list_all()
+    if not current:
+        return PolicyResetResponse(
+            removed_count=0,
+            verified=True,
+            timestamp=datetime.now(timezone.utc),
+        )
+
+    for record in current:
+        await ryu.delete_flow_entries(build_ryu_delete_payload(record.dpid, record.cookie))
+
+    dpids = {record.dpid for record in current}
+    cookies = {record.cookie for record in current}
+    all_clean = True
+    for dpid in dpids:
+        flows = await ryu.get_flows(dpid)
+        if any(flow.get("cookie") in cookies for flow in flows):
+            all_clean = False
+
+    if not all_clean:
+        raise HTTPException(
+            status_code=502,
+            detail="Algunas reglas permanecieron en el switch tras la reversión",
+        )
+
+    removed = len(policy_store.clear())
+    event_store.add(
+        level="INFO",
+        source="policies",
+        message=f"Reversión completada: {removed} políticas eliminadas",
+        resource="policies:reset",
+    )
+    return PolicyResetResponse(
+        removed_count=removed,
+        verified=True,
+        timestamp=datetime.now(timezone.utc),
+    )
