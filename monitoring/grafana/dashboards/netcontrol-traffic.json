@@ -1,0 +1,67 @@
+{
+  "uid": "netcontrol-traffic",
+  "title": "NETCONTROL - Tráfico de Red SDN",
+  "tags": ["netcontrol", "sdn", "traffic"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Tráfico RX por puerto (bytes/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "rate(netcontrol_port_rx_bytes{port!=\"LOCAL\"}[30s])",
+          "legendFormat": "dpid {{dpid}} port {{port}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Tráfico TX por puerto (bytes/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "rate(netcontrol_port_tx_bytes{port!=\"LOCAL\"}[30s])",
+          "legendFormat": "dpid {{dpid}} port {{port}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Paquetes RX/TX acumulados por puerto",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "netcontrol_port_rx_packets{port!=\"LOCAL\"}",
+          "legendFormat": "RX dpid {{dpid}} port {{port}}"
+        },
+        {
+          "expr": "netcontrol_port_tx_packets{port!=\"LOCAL\"}",
+          "legendFormat": "TX dpid {{dpid}} port {{port}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Flujos OpenFlow activos por switch",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "netcontrol_switch_flows_count",
+          "legendFormat": "Switch {{dpid}}"
+        }
+      ]
+    }
+  ]
+}

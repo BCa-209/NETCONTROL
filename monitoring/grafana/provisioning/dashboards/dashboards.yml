@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: "NETCONTROL"
+    orgId: 1
+    folder: "NETCONTROL"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 15
+    options:
+      path: /var/lib/grafana/dashboards

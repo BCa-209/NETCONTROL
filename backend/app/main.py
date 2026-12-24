@@ -4,10 +4,11 @@ from datetime import datetime, timezone
 from typing import Dict, List
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 from app.config import settings
 from app.events import event_store
+from app.metrics import metrics_collector
 from app.policies import (
     build_ryu_delete_payload,
     build_ryu_flow_payload,
@@ -386,3 +387,24 @@ async def reset_policies(
         verified=True,
         timestamp=datetime.now(timezone.utc),
     )
+
+
+@app.get("/metrics", include_in_schema=False)
+async def prometheus_metrics(
+    ryu: RyuClient = Depends(get_ryu_client),
+) -> PlainTextResponse:
+    """Endpoint de métricas en formato Prometheus para scraping."""
+    payload, _ = await metrics_collector.collect(ryu)
+    return PlainTextResponse(
+        content=payload.decode("utf-8"),
+        media_type="text/plain; version=0.0.4; charset=utf-8",
+    )
+
+
+@app.get("/api/v1/metrics/summary", tags=["Observabilidad"])
+async def metrics_summary(
+    ryu: RyuClient = Depends(get_ryu_client),
+) -> dict:
+    """Resumen JSON de métricas reales recolectadas desde el plano de datos."""
+    _, summary = await metrics_collector.collect(ryu)
+    return summary

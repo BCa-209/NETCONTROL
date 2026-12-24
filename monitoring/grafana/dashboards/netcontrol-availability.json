@@ -1,0 +1,60 @@
+{
+  "uid": "netcontrol-availability",
+  "title": "NETCONTROL - Disponibilidad y Salud SDN",
+  "tags": ["netcontrol", "sdn", "availability"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Estado del Controlador Ryu",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "netcontrol_controller_up" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Switches Conectados",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "netcontrol_switches_connected" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Políticas Activas",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "netcontrol_policies_active" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Errores y descartes por puerto",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "netcontrol_port_rx_errors",
+          "legendFormat": "RX errors {{dpid}}:{{port}}"
+        },
+        {
+          "expr": "netcontrol_port_tx_errors",
+          "legendFormat": "TX errors {{dpid}}:{{port}}"
+        },
+        {
+          "expr": "netcontrol_port_rx_dropped",
+          "legendFormat": "RX dropped {{dpid}}:{{port}}"
+        },
+        {
+          "expr": "netcontrol_port_tx_dropped",
+          "legendFormat": "TX dropped {{dpid}}:{{port}}"
+        }
+      ]
+    }
+  ]
+}

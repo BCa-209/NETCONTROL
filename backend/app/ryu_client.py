@@ -68,6 +68,12 @@ class RyuClient:
             return list(data.get(str(dpid), []))
         return []
 
+    async def get_ports(self, dpid: int) -> List[Dict[str, Any]]:
+        data = await self._get(f"/stats/port/{dpid}")
+        if isinstance(data, dict):
+            return list(data.get(str(dpid), []))
+        return []
+
     async def get_topology_switches(self) -> List[Dict[str, Any]]:
         data = await self._get("/v1.0/topology/switches")
         return list(data) if isinstance(data, list) else []

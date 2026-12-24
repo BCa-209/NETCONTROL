@@ -17,6 +17,9 @@ class FakeRyuClient:
     async def get_flows(self, dpid: int):
         return [{"priority": 1, "match": {"in_port": 1}, "actions": ["OUTPUT:2"]}]
 
+    async def get_ports(self, dpid: int):
+        return [{"port_no": 1, "rx_bytes": 1200, "tx_bytes": 800, "rx_packets": 12, "tx_packets": 8, "rx_dropped": 0, "tx_dropped": 0, "rx_errors": 0, "tx_errors": 0}]
+
     async def get_topology_switches(self):
         return [{"dpid": "0000000000000001", "ports": [{"port_no": "00000001", "name": "s1-eth1"}]}]
 
@@ -119,5 +122,15 @@ def test_topology_and_nodes_and_flows():
         assert flows.status_code == 200
         assert flows.json()["total_flows"] == 1
         assert "1" in flows.json()["flows_by_switch"]
+
+        metrics = client.get("/metrics")
+        assert metrics.status_code == 200
+        assert "netcontrol_controller_up 1.0" in metrics.text
+        assert 'netcontrol_port_rx_bytes{dpid="1",port="1"} 1200.0' in metrics.text
+
+        summary = client.get("/api/v1/metrics/summary")
+        assert summary.status_code == 200
+        assert summary.json()["controller_up"] is True
+        assert len(summary.json()["ports"]) == 1
     finally:
         app.dependency_overrides.clear()

@@ -214,16 +214,16 @@ desde el panel sin ejecutar comandos manualmente.
 
 ### Tareas
 
--   [ ] Seleccionar métricas disponibles.
--   [ ] Implementar recolección desde fuentes verificables.
--   [ ] Desplegar Prometheus.
--   [ ] Configurar objetivos de recolección.
--   [ ] Desplegar Grafana.
--   [ ] Crear dashboard de tráfico.
--   [ ] Crear dashboard de disponibilidad.
--   [ ] Registrar eventos de desconexión.
--   [ ] Definir umbrales de alerta.
--   [ ] Documentar intervalos y fuentes de las métricas.
+-   [x] Seleccionar métricas disponibles.
+-   [x] Implementar recolección desde fuentes verificables.
+-   [x] Desplegar Prometheus.
+-   [x] Configurar objetivos de recolección.
+-   [x] Desplegar Grafana.
+-   [x] Crear dashboard de tráfico.
+-   [x] Crear dashboard de disponibilidad.
+-   [x] Registrar eventos de desconexión.
+-   [x] Definir umbrales de alerta.
+-   [x] Documentar intervalos y fuentes de las métricas.
 
 ### Prueba de salida
 
