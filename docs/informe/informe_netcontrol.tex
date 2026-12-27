@@ -80,7 +80,7 @@
     pdfauthor={CALDERON CALDERON, Brayan Luis},
     pdftitle={Informe Técnico: Plataforma NETCONTROL de Administración y Automatización de Redes SDN},
     pdfsubject={Administración de Sistemas de Comunicación de Datos - SDN y APIs REST},
-    pdfkeywords={SDN, OpenFlow 1.3, Ryu, Open vSwitch, Mininet, FastAPI, React, Prometheus, Grafana, Docker}
+    pdfkeywords={SDN, OpenFlow 1.3, Ryu, Open vSwitch, Mininet, FastAPI, React, Prometheus, Alertmanager, Grafana, Docker}
 ]{hyperref}
 
 % ==============================================================================
@@ -142,7 +142,7 @@ NETCONTROL: PLATAFORMA DE ADMINISTRACIÓN, MONITORIZACIÓN Y AUTOMATIZACIÓN DE 
 \vspace{0.25cm}
 
 {\normalsize \textit{
-Implementación reproducible en Docker Compose con OpenFlow 1.3, controlador Ryu, Open vSwitch, Mininet, FastAPI, React, Prometheus y Grafana} \par}
+Arquitectura distribuida en Docker Compose con OpenFlow 1.3, clúster multi-controlador Ryu, Open vSwitch multi-switch, detección de anomalías, observabilidad con Prometheus/Alertmanager/Grafana y evaluación comparativa} \par}
 \vspace{0.3cm}
 \rule{0.85\textwidth}{0.5pt} \par
 \vspace{0.4cm}
@@ -155,9 +155,9 @@ Implementación reproducible en Docker Compose con OpenFlow 1.3, controlador Ryu
     \textbf{Curso:}      & ADMINISTRACIÓN DE SISTEMAS DE \\
                          & COMUNICACIÓN DE DATOS \\
     \textbf{Docente:}    & Ing. ALLCA MAMANI, Ubaldo \\
-    \textbf{Plataforma:} & Docker Compose (6 servicios) \\
+    \textbf{Plataforma:} & Docker Compose (8 servicios / 3 volúmenes) \\
     \textbf{Protocolo:}  & OpenFlow 1.3 (Ryu 4.34 / OVS 2.17.12) \\
-    \textbf{Fecha:}      & 24 de Diciembre de 2026 \\
+    \textbf{Fecha:}      & 27 de Diciembre de 2026 \\
 \end{tabular}
 \end{minipage}
 
@@ -172,14 +172,14 @@ Implementación reproducible en Docker Compose con OpenFlow 1.3, controlador Ryu
 \chapter*{Resumen Ejecutivo}
 \addcontentsline{toc}{chapter}{Resumen Ejecutivo}
 
-El presente informe técnico documenta el análisis de viabilidad, diseño arquitectónico, implementación incremental, aseguramiento y evaluación experimental de \textbf{NETCONTROL}, una plataforma académica centralizada para la administración, monitorización y automatización de redes virtualizadas mediante \textbf{APIs REST} y \textbf{Redes Definidas por Software (SDN)}.
+El presente informe técnico documenta el análisis de viabilidad, diseño arquitectónico, implementación incremental (Etapas 0 a 15), aseguramiento y evaluación experimental de \textbf{NETCONTROL}, una plataforma académica centralizada para la administración, monitorización y automatización de redes virtualizadas mediante \textbf{APIs REST} y \textbf{Redes Definidas por Software (SDN)}.
 
-La solución fue desplegada de forma reproducible sobre \textbf{Windows 11 Pro + Docker Desktop (WSL2)} mediante una arquitectura de seis contenedores orquestados con \textbf{Docker Compose}: un plano de datos emulado con \textbf{Mininet} y \textbf{Open vSwitch 2.17.12}, un controlador SDN \textbf{Ryu 4.34} operando bajo \textbf{OpenFlow 1.3}, un backend REST desarrollado en \textbf{FastAPI} con autenticación \textbf{JWT} y auditoría persistente en \textbf{SQLite}, un panel web interactivo en \textbf{React 18} servido mediante \textbf{Nginx}, y una pila de observabilidad compuesta por \textbf{Prometheus} y \textbf{Grafana}.
+La solución fue desplegada de forma reproducible sobre \textbf{Windows 11 Pro + Docker Desktop (WSL2)} mediante una arquitectura de ocho contenedores orquestados con \textbf{Docker Compose}: un plano de datos distribuido emulado con \textbf{Mininet} y \textbf{Open vSwitch 2.17.12} (\texttt{s1}---\texttt{s2}---\texttt{s3} con tres hosts), un clúster de \textbf{dos controladores SDN Ryu 4.34} (\texttt{MASTER} y \texttt{SLAVE}) operando bajo \textbf{OpenFlow 1.3} con conmutación automática ante fallos (\textit{failover}), un backend REST en \textbf{FastAPI} con autenticación \textbf{JWT} (\textit{access} + \textit{refresh token}), control de acceso granular (\textit{administrador}, \textit{operador}, \textit{observador}), gestión persistente de usuarios y auditoría en \textbf{SQLite}, un detector estadístico de anomalías con mitigación asistida, un panel web en \textbf{React 18} servido mediante \textbf{Nginx}, y una pila de observabilidad persistente integrada por \textbf{Prometheus}, \textbf{Alertmanager} y \textbf{Grafana}.
 
-Las pruebas funcionales, de seguridad (13 pruebas unitarias automatizadas con \texttt{pytest} y verificación de control de acceso por roles en vivo) y los experimentos comparativos demostraron que: (1) la aplicación programática de políticas vía API SDN redujo las operaciones manuales de 2 a 1 y el tiempo de aplicación medido de \textbf{427.63 ms} (CLI tradicional) a \textbf{28.94 ms}, garantizando verificación en el plano de datos antes de confirmar éxito; (2) la reversión de políticas recuperó la conectividad ICMP en un promedio de \textbf{248.13 ms} con 0\% de pérdida; y (3) las métricas recolectadas en Prometheus desde Open vSwitch presentaron una correlación directa con el tráfico TCP generado con \texttt{iperf3} (desviación de $\sim$0.14\% atribuible a cabeceras de capa 2--4), operando todo el ecosistema con un consumo medido cercano a \textbf{376 MiB} de memoria RAM.
+Las 19 pruebas automatizadas (\texttt{pytest}), las pruebas de \textit{failover}, la orquestación atómica multi-switch y los experimentos comparativos demostraron que: (1) la aplicación programática de políticas vía API SDN redujo las operaciones manuales de 2 a 1 y el tiempo de aplicación medido de \textbf{427.63 ms} (CLI tradicional) a \textbf{28.94 ms}; (2) la reversión recuperó la conectividad ICMP en \textbf{248.13 ms} promedio con 0\% de pérdida; (3) ante el fallo del controlador primario, el secundario asumió el rol \texttt{MASTER} manteniendo la conectividad con 0\% de pérdida; y (4) las métricas recolectadas desde Open vSwitch presentaron una correlación directa con el tráfico \texttt{iperf3} (desviación de $\sim$0.14\% por cabeceras L2--L4).
 
 \vspace{0.6cm}
-\noindent\textbf{Palabras clave:} \textit{SDN, OpenFlow 1.3, Ryu, Open vSwitch, Mininet, FastAPI, React, Prometheus, Grafana, RBAC, Auditoría, Docker Compose.}
+\noindent\textbf{Palabras clave:} \textit{SDN, OpenFlow 1.3, Ryu, Open vSwitch, Mininet, FastAPI, React, Prometheus, Alertmanager, Grafana, RBAC, Multi-controlador, Detección de Anomalías.}
 
 % ------------------------------------------------------------------------------
 % TABLAS DE CONTENIDO, FIGURAS Y TABLAS
@@ -201,23 +201,23 @@ Las pruebas funcionales, de seguridad (13 pruebas unitarias automatizadas con \t
 \chapter{Introducción, Viabilidad Técnica y Metodología}
 
 \section{Planteamiento del Problema y Motivación}
-En la administración tradicional de redes, la configuración de políticas de comunicación, el diagnóstico de conectividad y la auditoría de cambios dependen de intervenciones manuales por interfaz de línea de comandos (CLI) sobre cada dispositivo de forma aislada. Este enfoque incrementa la probabilidad de errores humanos, dificulta la verificación automática del estado real del plano de datos y carece de trazabilidad centralizada.
+En la administración tradicional de redes, la configuración de políticas de comunicación en múltiples conmutadores, el diagnóstico de conectividad y la auditoría de cambios dependen de intervenciones manuales por interfaz de línea de comandos (CLI) sobre cada dispositivo. Este enfoque incrementa la probabilidad de errores humanos, dificulta la verificación atómica multi-equipo y carece de trazabilidad centralizada.
 
-El paradigma de \textbf{Redes Definidas por Software (SDN)} desacopla el plano de control del plano de datos, permitiendo programar el comportamiento de los conmutadores mediante un controlador centralizado y protocolos abiertos como \textbf{OpenFlow} \cite{openflow13, kreutz2015}. \textbf{NETCONTROL} materializa este enfoque integrando un controlador SDN \cite{ryu} con una API REST moderna \cite{fastapi}, control de acceso basado en roles (RBAC) \cite{rfc7519, nist800132}, observabilidad en tiempo real \cite{prometheus, grafana} y un panel web unificado \cite{react}, permitiendo comparar experimentalmente la gestión tradicional frente a la gestión programática \cite{kurose2021, tanenbaum2014}.
+El paradigma de \textbf{Redes Definidas por Software (SDN)} desacopla el plano de control del plano de datos, permitiendo programar el comportamiento de los conmutadores mediante controladores centralizados y protocolos abiertos como \textbf{OpenFlow} \cite{openflow13, kreutz2015}. \textbf{NETCONTROL} materializa este enfoque integrando un clúster de controladores SDN \cite{ryu} con una API REST segura \cite{fastapi}, control de acceso basado en roles (RBAC) \cite{rfc7519, nist800132}, observabilidad con alertas \cite{prometheus, grafana}, detección estadística de anomalías y un panel web unificado \cite{react}, permitiendo comparar experimentalmente la gestión tradicional frente a la gestión programática \cite{kurose2021, tanenbaum2014}.
 
 \section{Objetivos del Proyecto}
 
 \subsection{Objetivo General}
-Desarrollar e implementar una plataforma centralizada y reproducible para la administración, monitorización y automatización de una red virtualizada mediante APIs REST y SDN, que permita gestionar políticas verificables de comunicación, observar el comportamiento de la red y comparar experimentalmente la gestión tradicional frente al enfoque SDN.
+Desarrollar e implementar una plataforma centralizada, tolerante a fallos y reproducible para la administración, monitorización y automatización de una red virtualizada multi-switch mediante APIs REST y SDN, comparando experimentalmente la gestión tradicional frente al enfoque SDN.
 
 \subsection{Objetivos Específicos}
 \begin{enumerate}
     \item Validar la viabilidad técnica del entorno Docker Desktop + WSL2 en Windows 11 para ejecutar Mininet y Open vSwitch.
-    \item Desplegar una topología de laboratorio reproducible y aislada con Open vSwitch y el protocolo OpenFlow 1.3.
-    \item Integrar el controlador SDN Ryu 4.34 y construir un backend REST en FastAPI que exponga topología, flujos, dispositivos y eventos reales.
-    \item Implementar la creación, consulta, verificación obligatoria en el plano de datos y eliminación reversible de políticas de comunicación.
-    \item Desarrollar una interfaz web en React para operar la plataforma sin comandos manuales.
-    \item Incorporar recolección de métricas reales con Prometheus y visualización en Grafana, junto con autenticación JWT, roles (\textit{administrador} y \textit{observador}) y auditoría persistente en SQLite.
+    \item Desplegar una topología de laboratorio reproducible y aislada (mínima y distribuida \texttt{s1}---\texttt{s2}---\texttt{s3}) con OpenFlow 1.3.
+    \item Integrar múltiples controladores SDN Ryu 4.34 con negociación de roles \texttt{MASTER}/\texttt{SLAVE} y failover automático.
+    \item Construir un backend REST en FastAPI con orquestación atómica multi-switch y verificación obligatoria en el plano de datos (RB-04).
+    \item Desarrollar una interfaz web en React para operar topología, políticas, usuarios, anomalías y auditoría sin comandos manuales.
+    \item Incorporar observabilidad persistente (Prometheus, Alertmanager y Grafana), autenticación JWT con \textit{refresh token}, RBAC granular (\textit{administrador}, \textit{operador}, \textit{observador}), auditoría en SQLite y detección de anomalías.
     \item Ejecutar experimentos repetibles comparando tiempo de aplicación, recuperación y monitoreo entre gestión tradicional y SDN.
 \end{enumerate}
 
@@ -235,19 +235,19 @@ Antes de iniciar la codificación se ejecutó una validación empírica sobre el
 \rowcolor{tableheader}
 \textbf{Componente} & \textbf{Decisión adoptada} & \textbf{Evidencia empírica y justificación} \\
 \midrule
-Plano de datos & Contenedor \texttt{ubuntu:22.04} (\texttt{privileged}) & Se verificó la presencia de \texttt{openvswitch.ko} en \texttt{/lib/modules/6.6.87.1-microsoft-standard-WSL2/}. Montando \texttt{/lib/modules:/lib/modules:ro}, \texttt{modprobe openvswitch} y \texttt{mn --test pingall} lograron 0\% de pérdida en 0.578 s. \\
+Plano de datos & Contenedor \texttt{ubuntu:22.04} (\texttt{privileged}) & Se verificó \texttt{openvswitch.ko} en \texttt{/lib/modules/6.6.87.1-microsoft-standard-WSL2/}. Montando \texttt{/lib/modules:/lib/modules:ro}, \texttt{modprobe openvswitch} y \texttt{mn --test pingall} lograron 0\% de pérdida en 0.578 s. \\
 \rowcolor{tablealt}
 Controlador SDN & \textbf{Ryu 4.34} (\texttt{python:3.9-slim}) & Se descartó \texttt{os-ken 5.0.0} por no incluir \texttt{simple\_switch\_13}. Ryu 4.34 con \texttt{setuptools==58.2.0} y \texttt{eventlet==0.30.2} validó \texttt{simple\_switch\_13}, \texttt{ofctl\_rest} y \texttt{rest\_topology}. \\
-Protocolo SDN & \textbf{OpenFlow 1.3} & Soportado nativamente por Open vSwitch 2.17.12 y Ryu 4.34. \\
+Protocolo SDN & \textbf{OpenFlow 1.3} & Soportado nativamente por Open vSwitch 2.17.12 y Ryu 4.34, incluyendo \texttt{OFPRoleRequest}. \\
 \rowcolor{tablealt}
-Puertos del host & \texttt{8010}, \texttt{5173}, \texttt{8081}, \texttt{6653}, \texttt{9090}, \texttt{3000} & Se detectaron colisiones locales en los puertos \texttt{5432}, \texttt{8000}, \texttt{8001} y \texttt{8080}, configurando puertos libres vía \texttt{.env}. \\
+Puertos del host & \texttt{8010}, \texttt{5173}, \texttt{8081}, \texttt{8082}, \texttt{6653}, \texttt{6654}, \texttt{9090}, \texttt{9093}, \texttt{3000} & Se evitaron colisiones locales detectadas en \texttt{5432}, \texttt{8000}, \texttt{8001} y \texttt{8080} mediante configuración en \texttt{.env}. \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
 \section{Metodología Incremental por Etapas}
-El desarrollo se estructuró en 11 etapas secuenciales (Etapa 0 a Etapa 10), cada una con criterios de aceptación verificables y versionado independiente en Git (\url{https://github.com/BCa-209/NETCONTROL}).
+El desarrollo se ejecutó en 16 etapas incrementales (Etapa 0 a Etapa 15: etapas base obligatorias, ampliaciones recomendadas de observabilidad/seguridad y ampliaciones opcionales de anomalías, multi-controlador y gestión distribuida), versionadas cronológicamente en Git (\url{https://github.com/BCa-209/NETCONTROL}).
 
 % ==============================================================================
 % CAPÍTULO 2: ARQUITECTURA LÓGICA Y TOPOLOGÍA DEL LABORATORIO
@@ -255,7 +255,7 @@ El desarrollo se estructuró en 11 etapas secuenciales (Etapa 0 a Etapa 10), cad
 \chapter{Arquitectura Lógica y Topología del Laboratorio}
 
 \section{Arquitectura de Microservicios en Docker Compose}
-La plataforma separa estrictamente la presentación, la lógica de negocio, el control SDN, la emulación de red y la observabilidad en seis servicios conectados a través de la red puente aislada \texttt{netcontrol-net} (Figura~\ref{fig:arch_global}).
+La plataforma desacopla presentación, aplicación, control redundante, emulación de red y observabilidad en ocho servicios sobre la red puente aislada \texttt{netcontrol-net} y tres volúmenes persistentes (\texttt{netcontrol-data}, \texttt{prometheus-data}, \texttt{grafana-data}) (Figura~\ref{fig:arch_global}).
 
 \begin{figure}[H]
 \centering
@@ -271,107 +271,129 @@ La plataforma separa estrictamente la presentación, la lógica de negocio, el c
     arrow/.style={-{Latex[length=2.4mm]}, thick, draw=navycore},
     biarrow/.style={{Latex[length=2.4mm]}-{Latex[length=2.4mm]}, thick, draw=ciscoblue}
 ]
-    \node[svc=navycore]     (user) at (0, 0)     {Usuario Web\\{\scriptsize Admin / Observador}};
-    \node[svc=ciscoblue]    (fe)   at (5.8, 0)   {netcontrol-frontend\\{\scriptsize React 18 + Nginx\\(:5173 $\rightarrow$ 80)}};
-    \node[svc=routergreen]  (be)   at (11.6, 0)  {netcontrol-backend\\{\scriptsize FastAPI + JWT + SQLite\\(:8010 $\rightarrow$ 8001)}};
-    \node[svc=serverpurple] (prom) at (17.4, 0)  {netcontrol-prometheus\\{\scriptsize Scrape /metrics 5s\\(:9090)}};
+    \node[svc=navycore]     (user)  at (0, 0)     {Usuario Web\\{\scriptsize Admin / Operador / Obs.}};
+    \node[svc=ciscoblue]    (fe)    at (5.8, 0)   {netcontrol-frontend\\{\scriptsize React 18 + Nginx\\(:5173 $\rightarrow$ 80)}};
+    \node[svc=routergreen]  (be)    at (11.6, 0)  {netcontrol-backend\\{\scriptsize FastAPI + JWT + SQLite\\(:8010 $\rightarrow$ 8001)}};
+    \node[svc=serverpurple] (prom)  at (17.4, 0)  {netcontrol-prometheus\\{\scriptsize Scrape /metrics 5s\\(:9090, TSDB 15d)}};
 
-    \node[svc=firewallred]  (sw)   at (5.8, -3.6) {netcontrol-switch\\{\scriptsize Mininet + OVS 2.17.12\\(OpenFlow 1.3)}};
-    \node[svc=switchorange] (ctrl) at (11.6, -3.6){netcontrol-controller\\{\scriptsize Ryu 4.34\\(:8081 $\rightarrow$ 8080, :6653)}};
-    \node[svc=serverpurple] (graf) at (17.4, -3.6){netcontrol-grafana\\{\scriptsize Dashboards Tráfico/Salud\\(:3000)}};
+    \node[svc=firewallred]  (sw)    at (5.8, -3.6) {netcontrol-switch\\{\scriptsize Mininet + OVS 2.17.12\\(\texttt{s1---s2---s3})}};
+    \node[svc=switchorange] (ctrl1) at (11.6, -3.6){netcontrol-controller\\{\scriptsize Ryu 4.34 MASTER\\(:8081, :6653)}};
+    \node[svc=switchorange] (ctrl2) at (11.6, -6.4){netcontrol-controller-2\\{\scriptsize Ryu 4.34 SLAVE\\(:8082, :6654)}};
+    \node[svc=serverpurple] (am)    at (17.4, -3.6){netcontrol-alertmanager\\{\scriptsize Webhooks Alertas\\(:9093)}};
+    \node[svc=serverpurple] (graf)  at (17.4, -6.4){netcontrol-grafana\\{\scriptsize Dashboards Tráfico/SLA\\(:3000)}};
 
-    \draw[arrow]   (user) -- node[above, font=\scriptsize] {HTTP} (fe);
-    \draw[arrow]   (fe)   -- node[above, font=\scriptsize] {Proxy \texttt{/api/}} (be);
-    \draw[arrow]   (prom) -- node[above, font=\scriptsize] {Scrape} (be);
-    \draw[biarrow] (be)   -- node[right, font=\scriptsize, align=left] {REST\\JSON} (ctrl);
-    \draw[biarrow] (ctrl) -- node[above, font=\scriptsize] {OpenFlow 1.3} node[below, font=\scriptsize] {(:6653)} (sw);
-    \draw[arrow]   (graf) -- node[right, font=\scriptsize] {PromQL} (prom);
+    \draw[arrow]   (user)  -- node[above, font=\scriptsize] {HTTP} (fe);
+    \draw[arrow]   (fe)    -- node[above, font=\scriptsize] {Proxy \texttt{/api/}} (be);
+    \draw[arrow]   (prom)  -- node[above, font=\scriptsize] {Scrape} (be);
+    \draw[biarrow] (be)    -- node[right, font=\scriptsize, align=left] {REST\\Failover} (ctrl1);
+    \draw[biarrow] (be.south west) to[out=-120,in=180] node[left, font=\scriptsize, fill=white, inner sep=2pt] {Backup} (ctrl2.west);
+    \draw[biarrow] (ctrl1) -- node[above, font=\scriptsize] {OpenFlow 1.3} (sw);
+    \draw[biarrow] (ctrl2.west) -- node[below, font=\scriptsize, sloped] {OpenFlow 1.3} (sw.south);
+    \draw[arrow]   (prom)  -- node[right, font=\scriptsize] {Alertas} (am);
+    \draw[arrow]   (am.west) -- node[above, font=\scriptsize, sloped, fill=white, inner sep=1pt] {Webhook} (be.south east);
+    \draw[arrow]   (graf.east) to[out=20,in=-20] node[right, font=\scriptsize] {PromQL} (prom.east);
 \end{tikzpicture}%
 }
-\caption{Arquitectura de contenedores y flujo de comunicación de NETCONTROL.}
+\caption{Arquitectura de los 8 contenedores y flujos de comunicación de NETCONTROL.}
 \label{fig:arch_global}
 \end{figure}
 
-\section{Topología del Plano de Datos y Direccionamiento}
-El plano de datos emulado en \texttt{switch/topology.py} \cite{mininet, ovs} implementa una topología mínima determinista compuesta por un conmutador Open vSwitch (\texttt{s1}, \texttt{dpid: 0000000000000001}) en modo \texttt{secure} con protocolo \texttt{OpenFlow13}, conectado al controlador remoto \texttt{controller:6653}, y dos hosts en espacios de nombres aislados (Figura~\ref{fig:data_topo} y Tabla~\ref{tab:addressing}).
+\section{Topología Distribuida del Plano de Datos y Direccionamiento}
+El plano de datos emulado en \texttt{switch/topology.py} \cite{mininet, ovs} soporta el perfil mínimo (\texttt{s1} con \texttt{h1}, \texttt{h2}) y el perfil distribuido (\texttt{TOPOLOGY\_PROFILE=distributed}) compuesto por tres switches OVS interconectados (\texttt{s1}---\texttt{s2}---\texttt{s3}) en modo \texttt{secure} con protocolo \texttt{OpenFlow13}, conectados simultáneamente a ambos controladores Ryu (Figura~\ref{fig:data_topo} y Tabla~\ref{tab:addressing}).
 
 \begin{figure}[H]
 \centering
-\resizebox{0.88\textwidth}{!}{%
+\resizebox{0.94\textwidth}{!}{%
 \begin{tikzpicture}[
     cnode/.style={
         rectangle, rounded corners=6pt, draw=ciscoblue, fill=ciscoblue!15,
-        very thick, minimum width=4.8cm, text width=4.5cm,
-        minimum height=1.3cm, align=center, inner sep=6pt, font=\footnotesize\bfseries
+        very thick, minimum width=4.6cm, text width=4.3cm,
+        minimum height=1.2cm, align=center, inner sep=6pt, font=\footnotesize\bfseries
     },
     snode/.style={
         rectangle, rounded corners=6pt, draw=routergreen, fill=routergreen!15,
-        very thick, minimum width=4.6cm, text width=4.3cm,
-        minimum height=1.3cm, align=center, inner sep=6pt, font=\footnotesize\bfseries
+        very thick, minimum width=3.4cm, text width=3.2cm,
+        minimum height=1.2cm, align=center, inner sep=5pt, font=\footnotesize\bfseries
     },
     hnode/.style={
         rectangle, rounded corners=5pt, draw=switchorange, fill=switchorange!15,
-        thick, minimum width=4.6cm, text width=4.3cm,
-        minimum height=1.25cm, align=center, inner sep=6pt, font=\scriptsize\bfseries
+        thick, minimum width=3.6cm, text width=3.4cm,
+        minimum height=1.15cm, align=center, inner sep=5pt, font=\scriptsize\bfseries
     }
 ]
-    \node[cnode] (ctrl) at (0, 3.2)   {Controlador Ryu 4.34\\{\scriptsize \texttt{netcontrol-controller:6653}}};
-    \node[snode] (s1)   at (0, 0)     {Switch OVS \texttt{s1}\\{\scriptsize \texttt{dpid: 0000000000000001}}};
-    \node[hnode] (h1)   at (-4.2, -3.0) {Host \texttt{h1}\\{\scriptsize \texttt{10.0.0.1/24} · \texttt{00:00:00:00:00:01}}};
-    \node[hnode] (h2)   at (4.2, -3.0)  {Host \texttt{h2}\\{\scriptsize \texttt{10.0.0.2/24} · \texttt{00:00:00:00:00:02}}};
+    \node[cnode] (c1) at (-3.4, 3.2) {Ryu 1 (\texttt{MASTER})\\{\scriptsize \texttt{controller:6653}}};
+    \node[cnode] (c2) at (3.4, 3.2)  {Ryu 2 (\texttt{SLAVE})\\{\scriptsize \texttt{controller-2:6653}}};
 
-    \draw[dashed, very thick, ciscoblue] (ctrl) -- node[midway, fill=white, inner sep=3pt, font=\scriptsize\bfseries] {Canal de Control OpenFlow 1.3} (s1);
-    \draw[very thick, navycore] (s1.south west) -- node[midway, fill=white, inner sep=2pt, font=\scriptsize\bfseries] {\texttt{s1-eth1} $\leftrightarrow$ \texttt{h1-eth0}} (h1.north);
-    \draw[very thick, navycore] (s1.south east) -- node[midway, fill=white, inner sep=2pt, font=\scriptsize\bfseries] {\texttt{s1-eth2} $\leftrightarrow$ \texttt{h2-eth0}} (h2.north);
+    \node[snode] (s1) at (-5.2, 0) {Switch OVS \texttt{s1}\\{\scriptsize \texttt{dpid: ...0001}}};
+    \node[snode] (s2) at (0, 0)    {Switch OVS \texttt{s2}\\{\scriptsize \texttt{dpid: ...0002}}};
+    \node[snode] (s3) at (5.2, 0)  {Switch OVS \texttt{s3}\\{\scriptsize \texttt{dpid: ...0003}}};
+
+    \node[hnode] (h1) at (-5.2, -3.0) {Host \texttt{h1}\\{\scriptsize \texttt{10.0.0.1/24} · \texttt{...00:01}}};
+    \node[hnode] (h2) at (0, -3.0)    {Host \texttt{h2}\\{\scriptsize \texttt{10.0.0.2/24} · \texttt{...00:02}}};
+    \node[hnode] (h3) at (5.2, -3.0)  {Host \texttt{h3}\\{\scriptsize \texttt{10.0.0.3/24} · \texttt{...00:03}}};
+
+    \foreach \sw in {s1,s2,s3} {
+        \draw[dashed, thick, ciscoblue] (c1.south) -- (\sw.north);
+        \draw[dashed, thick, gray!70]   (c2.south) -- (\sw.north);
+    }
+
+    \draw[very thick, navycore] (s1.east) -- node[above, font=\tiny\bfseries] {trunk} (s2.west);
+    \draw[very thick, navycore] (s2.east) -- node[above, font=\tiny\bfseries] {trunk} (s3.west);
+
+    \draw[very thick, navycore] (s1.south) -- node[midway, fill=white, inner sep=2pt, font=\tiny\bfseries] {\texttt{h1-eth0}} (h1.north);
+    \draw[very thick, navycore] (s2.south) -- node[midway, fill=white, inner sep=2pt, font=\tiny\bfseries] {\texttt{h2-eth0}} (h2.north);
+    \draw[very thick, navycore] (s3.south) -- node[midway, fill=white, inner sep=2pt, font=\tiny\bfseries] {\texttt{h3-eth0}} (h3.north);
 \end{tikzpicture}%
 }
-\caption{Topología mínima del plano de datos emulada en Mininet y Open vSwitch.}
+\caption{Topología distribuida multi-switch (\texttt{s1}---\texttt{s2}---\texttt{s3}) y control redundante.}
 \label{fig:data_topo}
 \end{figure}
 
 \begin{table}[H]
 \centering
-\caption{Plan de direccionamiento, interfaces y límites de recursos por servicio.}
+\caption{Inventario de servicios, puertos, volúmenes persistentes y límites de recursos.}
 \label{tab:addressing}
 \renewcommand{\arraystretch}{1.2}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{l l l r r}
+\begin{tabular}{l l l r}
 \toprule
 \rowcolor{tableheader}
-\textbf{Servicio / Nodo} & \textbf{Imagen / Rol} & \textbf{Puertos / Dirección} & \textbf{Límite RAM} & \textbf{RAM Medida} \\
+\textbf{Servicio} & \textbf{Imagen / Tecnología} & \textbf{Puertos / Volumen} & \textbf{Límite RAM} \\
 \midrule
-\texttt{netcontrol-switch} & \texttt{ubuntu:22.04} (Mininet + OVS) & \texttt{h1: 10.0.0.1/24}, \texttt{h2: 10.0.0.2/24} & 512 MiB & 198.20 MiB \\
+\texttt{netcontrol-switch} & \texttt{ubuntu:22.04} (Mininet + OVS) & \texttt{h1..h3: 10.0.0.1..3/24} & 512 MiB \\
 \rowcolor{tablealt}
-\texttt{netcontrol-controller} & \texttt{python:3.9-slim} (Ryu 4.34) & \texttt{6653/tcp} (OF), \texttt{8081:8080/tcp} & 256 MiB & 38.29 MiB \\
-\texttt{netcontrol-backend} & \texttt{python:3.11-slim} (FastAPI) & \texttt{8010:8001/tcp} (API/Swagger) & 256 MiB & 42.81 MiB \\
+\texttt{netcontrol-controller} & \texttt{python:3.9-slim} (Ryu 4.34 \texttt{MASTER}) & \texttt{6653/tcp}, \texttt{8081:8080/tcp} & 256 MiB \\
+\texttt{netcontrol-controller-2} & \texttt{python:3.9-slim} (Ryu 4.34 \texttt{SLAVE}) & \texttt{6654:6653/tcp}, \texttt{8082:8080/tcp} & 256 MiB \\
 \rowcolor{tablealt}
-\texttt{netcontrol-frontend} & \texttt{nginx:alpine} (React 18) & \texttt{5173:80/tcp} (UI + Proxy) & 128 MiB & 12.88 MiB \\
-\texttt{netcontrol-prometheus} & \texttt{prom/prometheus:v2.55.1} & \texttt{9090:9090/tcp} & 256 MiB & 18.26 MiB \\
+\texttt{netcontrol-backend} & \texttt{python:3.11-slim} (FastAPI + SQLite) & \texttt{8010:8001/tcp}, \texttt{netcontrol-data} & 256 MiB \\
+\texttt{netcontrol-frontend} & \texttt{nginx:alpine} (React 18 + Proxy) & \texttt{5173:80/tcp} & 128 MiB \\
 \rowcolor{tablealt}
-\texttt{netcontrol-grafana} & \texttt{grafana/grafana:11.3.0} & \texttt{3000:3000/tcp} & 256 MiB & 65.14 MiB \\
-\midrule
-\textbf{Total plataforma} & \textbf{6 contenedores activos} & \textbf{Red \texttt{netcontrol-net}} & \textbf{1,664 MiB} & \textbf{375.58 MiB} \\
+\texttt{netcontrol-prometheus} & \texttt{prom/prometheus:v2.55.1} & \texttt{9090:9090/tcp}, \texttt{prometheus-data} & 256 MiB \\
+\texttt{netcontrol-alertmanager} & \texttt{prom/alertmanager:v0.27.0} & \texttt{9093:9093/tcp} & 128 MiB \\
+\rowcolor{tablealt}
+\texttt{netcontrol-grafana} & \texttt{grafana/grafana:11.3.0} & \texttt{3000:3000/tcp}, \texttt{grafana-data} & 256 MiB \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
 % ==============================================================================
-% CAPÍTULO 3: IMPLEMENTACIÓN DEL PLANO DE CONTROL, BACKEND Y POLÍTICAS
+% CAPÍTULO 3: CONTROL MULTI-CONTROLADOR, BACKEND Y ORQUESTACIÓN DISTRIBUIDA
 % ==============================================================================
-\chapter{Implementación del Plano de Control, Backend y Políticas}
+\chapter{Control Multi-Controlador, Backend y Orquestación Distribuida}
 
-\section{Controlador SDN Ryu y Monitorización OpenFlow}
-El contenedor \texttt{netcontrol-controller} ejecuta \texttt{ryu-manager} con cuatro módulos integrados: \texttt{ryu.app.simple\_switch\_13} (conmutación L2 reactiva), \texttt{ryu.app.ofctl\_rest} (API REST para consulta y modificación de tablas de flujo), \texttt{ryu.app.rest\_topology} (descubrimiento de topología mediante LLDP con \texttt{--observe-links}) y el módulo propio \texttt{NetcontrolMonitorApp}, encargado de registrar eventos \texttt{EventOFPStateChange} y errores \texttt{EventOFPErrorMsg} en OpenFlow 1.3.
+\section{Negociación de Roles OpenFlow 1.3 y Failover}
+El módulo \texttt{NetcontrolMonitorApp} en \texttt{controller/netcontrol\_app.py} negocia el rol OpenFlow 1.3 (\texttt{OFPCR\_ROLE\_MASTER} o \texttt{OFPCR\_ROLE\_SLAVE}) mediante \texttt{OFPRoleRequest} al conectar cada switch, contabiliza eventos \texttt{EventOFPPacketIn} en \texttt{GET /netcontrol/stats} y expone \texttt{POST /netcontrol/role} para promoción dinámica.
 
-\section{Backend REST con FastAPI y Manejo Uniforme de Errores}
-El backend REST desacopla la lógica de negocio del controlador mediante \texttt{RyuClient} (\texttt{httpx.AsyncClient}). Ante fallos de red o tiempos de espera agotados, lanza \texttt{ControllerUnavailableError} (traducido a \texttt{HTTP 503 CONTROLLER\_UNAVAILABLE}) y registra automáticamente el evento de desconexión, evitando reportar operaciones falsamente exitosas (Regla RB-06).
+En el backend, \texttt{RyuClient} (\texttt{backend/app/ryu\_client.py}) gestiona la lista \texttt{CONTROLLER\_REST\_URLS}. Ante un fallo de red del controlador primario, conmuta automáticamente al secundario, lo promueve a \texttt{MASTER} y mantiene la continuidad operativa. En la prueba de fallo en vivo (\texttt{docker compose stop controller}), \texttt{controller-2} asumió el rol \texttt{master} con los switches conectados y \texttt{ping h1 $\rightarrow$ h2} mantuvo \textbf{0\% de pérdida}.
 
-\section{Traducción y Verificación Obligatoria de Políticas (RB-04)}
-Cada política creada vía \texttt{POST /api/v1/policies} valida mediante Pydantic v2 las direcciones IPv4 origen/destino (\texttt{src\_ip != dst\_ip}), la acción (\texttt{allow} o \texttt{deny}), el protocolo (\texttt{any}, \texttt{icmp}, \texttt{tcp}, \texttt{udp}) y la prioridad (\texttt{10..65000}). Para garantizar trazabilidad inequívoca en la tabla OpenFlow del switch, cada regla recibe un identificador \texttt{cookie = 0x4E430000 + id}.
+\section{Orquestación Atómica Multi-Switch y Rollback (RB-04)}
+Cada política creada vía \texttt{POST /api/v1/policies} valida direcciones IPv4 (\texttt{src\_ip != dst\_ip}), acción (\texttt{allow}/\texttt{deny}), protocolo (\texttt{any}, \texttt{icmp}, \texttt{tcp}, \texttt{udp}) y prioridad (\texttt{10..65000}), asignando una \texttt{cookie = 0x4E430000 + id}. Con el parámetro \texttt{apply\_all\_switches: true} (o lista \texttt{dpids}), el backend instala la regla en todos los switches involucrados y verifica su presencia en \texttt{/stats/flow/\{dpid\}} en cada uno. Si algún switch falla la verificación, ejecuta un \textbf{rollback atómico} en todos los switches y retorna \texttt{HTTP 502}.
 
 \begin{lstlisting}[language=Python, caption={Traducción de políticas lógicas a reglas OpenFlow 1.3 en \texttt{backend/app/policies.py}.}]
-def build_ryu_flow_payload(policy: PolicyCreate, cookie: int) -> Dict[str, Any]:
+def build_ryu_flow_payload(
+    policy: PolicyCreate, cookie: int, dpid: Optional[int] = None
+) -> Dict[str, Any]:
     match: Dict[str, Any] = {
         "dl_type": 2048,  # EtherType IPv4 obligatorio en OpenFlow 1.3
         "nw_src": policy.src_ip,
@@ -382,7 +404,7 @@ def build_ryu_flow_payload(policy: PolicyCreate, cookie: int) -> Dict[str, Any]:
 
     actions = [] if policy.action == "deny" else [{"type": "OUTPUT", "port": "NORMAL"}]
     return {
-        "dpid": policy.dpid,
+        "dpid": dpid if dpid is not None else policy.dpid,
         "cookie": cookie,
         "table_id": 0,
         "priority": policy.priority,
@@ -391,41 +413,37 @@ def build_ryu_flow_payload(policy: PolicyCreate, cookie: int) -> Dict[str, Any]:
     }
 \end{lstlisting}
 
-Tras enviar la regla a Ryu (\texttt{/stats/flowentry/add}), el backend consulta inmediatamente \texttt{GET /stats/flow/\{dpid\}} para confirmar que la \texttt{cookie} se encuentra instalada en el switch. Solo entonces marca \texttt{verified = True} y responde \texttt{HTTP 201}; de lo contrario, retorna \texttt{HTTP 502}. El mismo principio aplica al eliminar una política (\texttt{DELETE /api/v1/policies/\{id\}}) o revertir todas las reglas (\texttt{POST /api/v1/policies/reset}).
-
 % ==============================================================================
-% CAPÍTULO 4: INTERFAZ WEB, OBSERVABILIDAD, SEGURIDAD Y AUDITORÍA
+% CAPÍTULO 4: INTERFAZ WEB, OBSERVABILIDAD, SEGURIDAD Y ANOMALÍAS
 % ==============================================================================
-\chapter{Interfaz Web, Observabilidad, Seguridad y Auditoría}
+\chapter{Interfaz Web, Observabilidad, Seguridad y Anomalías}
 
 \section{Panel de Administración en React}
-La aplicación web (\texttt{frontend/src/App.jsx} y \texttt{TopologyView.jsx}) ofrece inicio de sesión autenticado contra \texttt{/api/v1/auth/login}, refresco automático cada 5 segundos, cuatro vistas principales (\textbf{Resumen}, \textbf{Topología e Inventario}, \textbf{Políticas} y \textbf{Eventos}) más la pestaña \textbf{Auditoría} exclusiva para administradores. El servidor \texttt{nginx:alpine} actúa como proxy inverso de \texttt{/api/} hacia \texttt{backend:8001}, eliminando problemas de CORS en el navegador.
+La interfaz web (\texttt{frontend/src/App.jsx} y \texttt{TopologyView.jsx}) incluye inicio de sesión JWT con renovación automática vía \texttt{refresh\_token}, diagrama SVG multi-switch con enlaces inter-switch, gestión de políticas distribuidas, eventos, anomalías, auditoría y administración de usuarios.
 
-\section{Observabilidad con Prometheus y Grafana}
-El endpoint \texttt{GET /metrics} consulta en vivo las estadísticas de puertos y flujos de Ryu y las expone en formato Prometheus cada \textbf{5 segundos}:
+\section{Observabilidad Persistente y Alertmanager}
 \begin{itemize}
-    \item \textbf{Disponibilidad:} \texttt{netcontrol\_controller\_up}, \texttt{netcontrol\_switches\_connected}, \texttt{netcontrol\_policies\_active} y \texttt{netcontrol\_switch\_flows\_count}.
-    \item \textbf{Tráfico y salud por puerto:} \texttt{netcontrol\_port\_rx\_bytes}, \texttt{netcontrol\_port\_tx\_bytes}, \texttt{netcontrol\_port\_rx\_packets}, \texttt{netcontrol\_port\_tx\_packets}, \texttt{dropped} y \texttt{errors}.
-    \item \textbf{Alertas configuradas (\texttt{alerts.yml}):} \texttt{NetcontrolControllerDown} (crítica tras 15 s), \texttt{NetcontrolPortErrors} y \texttt{NetcontrolPortDrops}.
-    \item \textbf{Grafana 11.3.0:} aprovisionado automáticamente con el origen de datos Prometheus y dos tableros (\textit{Tráfico de Red SDN} y \textit{Disponibilidad y Salud SDN}).
+    \item \textbf{Métricas recolectadas cada 5 s (\texttt{/metrics}):} disponibilidad (\texttt{netcontrol\_controller\_up}), \texttt{Packet-In} por DPID (\texttt{netcontrol\_controller\_packet\_in\_total}), bytes/paquetes por flujo (\texttt{netcontrol\_flow\_bytes}), tráfico/errores por puerto y latencia de la API REST (\texttt{netcontrol\_api\_request\_duration\_seconds}).
+    \item \textbf{Alertmanager y SLA:} \texttt{alertmanager} (\texttt{:9093}) envía webhooks a \texttt{POST /api/v1/alerts/webhook}, registrando alertas en \texttt{/api/v1/events}. Grafana (\texttt{11.3.0}) aprovisiona tres tableros (\textit{Tráfico}, \textit{Disponibilidad} y \textit{SLA, Latencia API y Packet-In}) con persistencia en \texttt{prometheus-data} (15 días) y \texttt{grafana-data}.
 \end{itemize}
 
-\section{Seguridad (JWT/RBAC) y Auditoría Persistente en SQLite}
-Las credenciales de usuarios se gestionan mediante variables de entorno (\texttt{.env}) y se almacenan en memoria con hash \textbf{PBKDF2-HMAC-SHA256} (100,000 iteraciones). Al iniciar sesión, el backend emite un token \textbf{JWT HS256}.
+\section{Seguridad Avanzada (JWT/Refresh, RBAC Granular y Auditoría)}
 \begin{itemize}
-    \item \textbf{Sin autenticación:} rechazado con \texttt{HTTP 401}.
-    \item \textbf{Rol \texttt{observador}:} autorizado para consultar topología, dispositivos, flujos, políticas, eventos y métricas; rechazado con \texttt{HTTP 403} al intentar crear, eliminar o revertir políticas o consultar auditoría.
-    \item \textbf{Rol \texttt{administrador}:} acceso completo; cada operación administrativa (\texttt{LOGIN}, \texttt{CREATE\_POLICY}, \texttt{DELETE\_POLICY}, \texttt{RESET\_POLICIES}) queda registrada en la tabla \texttt{audit\_logs} de SQLite sobre el volumen persistente \texttt{netcontrol-data}.
+    \item \textbf{Directorio persistente y rotación de tokens:} tablas \texttt{users} y \texttt{refresh\_tokens} en SQLite (\texttt{/app/data/netcontrol.db}) con contraseñas PBKDF2-HMAC-SHA256 (100,000 iteraciones), rotación en \texttt{/api/v1/auth/refresh} y revocación en \texttt{/api/v1/auth/logout}.
+    \item \textbf{Roles granulares:} \texttt{administrador} (acceso total incluyendo CRUD de usuarios y auditoría), \texttt{operador} (lectura y gestión de políticas/anomalías, sin acceso a \texttt{/users} ni \texttt{/audit}) y \texttt{observador} (solo lectura).
 \end{itemize}
 
-La suite automatizada de \textbf{13 pruebas unitarias} (\texttt{test\_api.py}, \texttt{test\_policies.py} y \texttt{test\_security.py}) superó el 100\% de los casos en \textbf{0.86 s}.
+\section{Detección Estadística de Anomalías y Mitigación Asistida}
+El módulo \texttt{AnomalyDetector} (\texttt{backend/app/anomaly.py}) evalúa tasas de paquetes, bytes, \texttt{Packet-In} y descartes sobre ventanas deslizantes (\texttt{window\_size=20}) usando media móvil y \textit{z-score} ($z \ge 2.5$). Sin realizar bloqueos autónomos no autorizados, genera alertas con una política de mitigación sugerida aprobable por el administrador u operador mediante \texttt{POST /api/v1/anomalies/\{id\}/approve}. En la prueba en vivo con ráfaga \texttt{iperf3} (\texttt{9.06 GB} / \texttt{38.9 Gbps}), el detector alertó \texttt{150313.7 pkt/s} y la aprobación instaló y verificó la regla en el switch.
+
+La suite automatizada de \textbf{19 pruebas unitarias} (\texttt{test\_api.py}, \texttt{test\_policies.py}, \texttt{test\_security.py}, \texttt{test\_anomalies.py} y \texttt{test\_distributed.py}) superó el 100\% de los casos en \textbf{1.11 s}.
 
 % ==============================================================================
 % CAPÍTULO 5: EXPERIMENTOS COMPARATIVOS Y EVALUACIÓN
 % ==============================================================================
 \chapter{Experimentos Comparativos y Evaluación de Resultados}
 
-Los experimentos se automatizaron mediante [experiments/run\_experiments.ps1] bajo condiciones iniciales equivalentes, conservando los datos crudos en [experiments/results.json].
+Los experimentos comparativos base se automatizaron mediante \texttt{experiments/run\_experiments.ps1} bajo condiciones iniciales equivalentes, conservando los datos crudos en \texttt{experiments/results.json}.
 
 \section{Experimento A: Configuración de Política (Tradicional vs. SDN)}
 Se comparó la instalación y verificación de una regla de bloqueo ICMP (\texttt{10.0.0.1 $\rightarrow$ 10.0.0.2}, prioridad 200) mediante CLI tradicional (\texttt{ovs-ofctl add-flow} + \texttt{dump-flows}) frente a la API REST SDN (\texttt{POST /api/v1/policies}) en 3 repeticiones.
@@ -456,40 +474,34 @@ Se comparó la instalación y verificación de una regla de bloqueo ICMP (\textt
 \centering
 \resizebox{0.92\textwidth}{!}{%
 \begin{tikzpicture}
-    % Leyenda centrada arriba fuera del área de barras
     \fill[switchorange!80] (1.6, 5.85) rectangle (2.1, 6.15);
     \node[right, font=\footnotesize\bfseries] at (2.2, 6.0) {Tradicional CLI (prom. 427.63 ms)};
     \fill[ciscoblue!85] (7.2, 5.85) rectangle (7.7, 6.15);
     \node[right, font=\footnotesize\bfseries] at (7.8, 6.0) {SDN API REST (prom. 28.94 ms)};
 
-    % Ejes y grilla
     \draw[-{Latex}, thick] (0,0) -- (12.2,0) node[right, font=\footnotesize] {Repetición};
     \draw[-{Latex}, thick] (0,0) -- (0,5.5) node[above, font=\footnotesize] {Tiempo (ms)};
     \foreach \y/\lbl in {0/0, 1/100, 2/200, 3/300, 4/400, 5/500}
         \draw[gray!35] (0,\y) -- (11.6,\y) node[left, black, font=\scriptsize] at (0,\y) {\lbl};
 
-    % Rep 1
     \fill[switchorange!80] (1.0,0) rectangle (2.0,4.03);
     \node[above, font=\tiny\bfseries] at (1.5,4.03) {403.1};
     \fill[ciscoblue!85]    (2.1,0) rectangle (3.1,0.27);
     \node[above, font=\tiny\bfseries] at (2.6,0.27) {27.1};
     \node[font=\footnotesize] at (2.05,-0.4) {Rep 1};
 
-    % Rep 2
     \fill[switchorange!80] (3.8,0) rectangle (4.8,4.85);
     \node[above, font=\tiny\bfseries] at (4.3,4.85) {484.6};
     \fill[ciscoblue!85]    (4.9,0) rectangle (5.9,0.29);
     \node[above, font=\tiny\bfseries] at (5.4,0.29) {28.6};
     \node[font=\footnotesize] at (4.85,-0.4) {Rep 2};
 
-    % Rep 3
     \fill[switchorange!80] (6.6,0) rectangle (7.6,3.95);
     \node[above, font=\tiny\bfseries] at (7.1,3.95) {395.2};
     \fill[ciscoblue!85]    (7.7,0) rectangle (8.7,0.31);
     \node[above, font=\tiny\bfseries] at (8.2,0.31) {31.2};
     \node[font=\footnotesize] at (7.65,-0.4) {Rep 3};
 
-    % Promedio
     \fill[switchorange!80] (9.4,0) rectangle (10.4,4.28);
     \node[above, font=\tiny\bfseries] at (9.9,4.28) {427.6};
     \fill[ciscoblue!85]    (10.5,0) rectangle (11.5,0.29);
@@ -501,11 +513,7 @@ Se comparó la instalación y verificación de una regla de bloqueo ICMP (\textt
 \label{fig:exp_a_chart}
 \end{figure}
 
-\textit{Interpretación metodológica:} En el tiempo del método tradicional influye la invocación de subprocesos \texttt{docker compose exec}, mientras que la API SDN mantiene una sesión persistente y además automatiza la verificación en el switch y la auditoría en SQLite en una sola llamada.
-
 \section{Experimento B: Bloqueo y Recuperación en SDN}
-Se evaluó la latencia base (\texttt{ping}), el bloqueo efectivo y el tiempo total de recuperación tras invocar \texttt{DELETE /api/v1/policies/\{id\}} (Tabla~\ref{tab:exp_b}).
-
 \begin{table}[H]
 \centering
 \caption{Resultados medidos del Experimento B (Bloqueo y recuperación).}
@@ -526,9 +534,7 @@ Se evaluó la latencia base (\texttt{ping}), el bloqueo efectivo y el tiempo tot
 \end{tabular}
 \end{table}
 
-\section{Experimento C: Monitorización de Tráfico Controlado}
-Se transfirió tráfico TCP durante 5 segundos desde \texttt{h1} hacia \texttt{h2} con \texttt{iperf3}, comparando los bytes reportados por la herramienta frente al delta de contadores de \texttt{s1-eth1} en Ryu/Prometheus (Tabla~\ref{tab:exp_c}).
-
+\section{Experimento C: Monitorización de Tráfico Controlado y Validación Distribuida}
 \begin{table}[H]
 \centering
 \caption{Correlación entre tráfico generado con \texttt{iperf3} y contadores OVS/Ryu.}
@@ -549,7 +555,7 @@ Delta \texttt{tx\_bytes} en \texttt{s1-eth1} (ACKs) & 26,267,932 B (397,994 pkts
 \end{tabular}
 \end{table}
 
-La diferencia de $\sim$0.14\% entre el volumen reportado por \texttt{iperf3} y \texttt{rx\_bytes} en \texttt{s1-eth1} corresponde a las cabeceras de enlace, red y transporte (Ethernet/IP/TCP) contabilizadas en el conmutador virtual. El caudal elevado responde al reenvío en memoria del kernel sobre interfaces \texttt{veth} locales.
+Adicionalmente, en la topología distribuida (\texttt{s1}---\texttt{s2}---\texttt{s3}), la aplicación transversal de una política \texttt{deny icmp} (\texttt{h1 $\rightarrow$ h3}) con \texttt{apply\_all\_switches=true} se verificó en los tres switches (\texttt{dpids=[1,2,3]}), produciendo 100\% de bloqueo y recuperación inmediata (0\% de pérdida) al retirarla.
 
 % ==============================================================================
 % CAPÍTULO 6: CONCLUSIONES Y RECOMENDACIONES
@@ -558,18 +564,18 @@ La diferencia de $\sim$0.14\% entre el volumen reportado por \texttt{iperf3} y \
 
 \section{Conclusiones}
 \begin{enumerate}
-    \item Se demostró empíricamente que es viable ejecutar Mininet y Open vSwitch 2.17.12 dentro de Docker Desktop (WSL2) en Windows 11 montando \texttt{/lib/modules}, logrando un laboratorio reproducible con consumo total de $\sim$376 MiB de RAM para los 6 servicios.
-    \item La integración de Ryu 4.34 bajo OpenFlow 1.3 y FastAPI permitió validar el ciclo completo de políticas de comunicación con verificación obligatoria en el plano de datos (Regla RB-04), evitando falsos positivos ante desconexiones del controlador.
-    \item La gestión programática vía API SDN redujo las operaciones manuales de 2 a 1 y obtuvo un tiempo de aplicación promedio de 28.94 ms frente a 427.63 ms en CLI tradicional, con recuperación determinista en 248.13 ms promedio.
-    \item La pila de observabilidad (Prometheus + Grafana) reflejó fielmente el tráfico real del plano de datos ($\sim$0.14\% de diferencia por cabeceras L2--L4 respecto a \texttt{iperf3}).
-    \item El modelo de seguridad basado en PBKDF2, JWT y RBAC garantizó el aislamiento de permisos entre los roles \textit{observador} y \textit{administrador}, conservando auditoría persistente en SQLite.
+    \item Se demostró la viabilidad de ejecutar Mininet y Open vSwitch 2.17.12 en topología distribuida (\texttt{s1}---\texttt{s2}---\texttt{s3}) dentro de Docker Desktop (WSL2) montando \texttt{/lib/modules}.
+    \item La arquitectura multi-controlador con Ryu 4.34 bajo OpenFlow 1.3 validó negociación de roles \texttt{MASTER}/\texttt{SLAVE} y failover sin pérdida de conectividad entre hosts.
+    \item La orquestación atómica multi-switch en FastAPI garantizó verificación obligatoria en todos los switches involucrados (RB-04) con rollback automático ante fallos parciales.
+    \item La observabilidad persistente (Prometheus, Alertmanager y Grafana) y el detector estadístico de anomalías con mitigación asistida integraron monitoreo en tiempo real y respuesta controlada.
+    \item El modelo de seguridad (PBKDF2, JWT con rotación de \textit{refresh token}, RBAC de tres roles y auditoría persistente en SQLite) quedó validado con 19/19 pruebas unitarias exitosas.
 \end{enumerate}
 
 \section{Recomendaciones}
 \begin{enumerate}
-    \item Extender la topología a múltiples switches OVS interconectados para evaluar rutas alternativas, cálculo de caminos más cortos y políticas de Calidad de Servicio (QoS / colas HTB).
-    \item Incorporar un motor de base de datos PostgreSQL y rotación de secretos si la plataforma se despliega en entornos multiusuario persistentes.
-    \item Evaluar mecanismos de alta disponibilidad del controlador SDN para eliminar el punto único de fallo en el plano de control.
+    \item Incorporar políticas de Calidad de Servicio (QoS / colas HTB) sobre los puertos troncales inter-switch para priorizar tráfico crítico.
+    \item Migrar la persistencia SQLite hacia PostgreSQL si la plataforma se despliega con alta concurrencia multiusuario.
+    \item Evaluar el reemplazo de enlaces virtuales locales por nodos Linux separados en red física o VM para medir latencias y caudales reales fuera de memoria compartida.
 \end{enumerate}
 
 \newpage
