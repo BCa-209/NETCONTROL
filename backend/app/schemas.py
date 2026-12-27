@@ -25,6 +25,7 @@ class ControllerStatusResponse(BaseModel):
     controller_url: str
     switches_count: int
     switch_ids: List[int]
+    controllers: List[Dict[str, Any]] = Field(default_factory=list)
     timestamp: datetime
 
 

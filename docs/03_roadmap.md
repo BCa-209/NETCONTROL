@@ -398,14 +398,14 @@ aprobable por el administrador.
 
 #### Tareas
 
--   [ ] Desplegar una segunda instancia del controlador Ryu en Docker
+-   [x] Desplegar una segunda instancia del controlador Ryu en Docker
     Compose (`controller-1` y `controller-2`).
--   [ ] Configurar Open vSwitch para conectarse simultáneamente a ambos
+-   [x] Configurar Open vSwitch para conectarse simultáneamente a ambos
     controladores (`ovs-vsctl set-controller`).
--   [ ] Implementar negociación de roles OpenFlow 1.3 (`MASTER`,
+-   [x] Implementar negociación de roles OpenFlow 1.3 (`MASTER`,
     `SLAVE`, `EQUAL`) entre controladores.
--   [ ] Sincronizar estado lógico de políticas entre ambos controladores.
--   [ ] Ejecutar prueba de fallo (*failover*) deteniendo el controlador
+-   [x] Sincronizar estado lógico de políticas entre ambos controladores.
+-   [x] Ejecutar prueba de fallo (*failover*) deteniendo el controlador
     primario y midiendo el tiempo de recuperación.
 
 #### Prueba de salida

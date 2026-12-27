@@ -4,6 +4,7 @@ import argparse
 import os
 import signal
 import socket
+import subprocess
 import sys
 import time
 
@@ -38,6 +39,11 @@ def parse_args() -> argparse.Namespace:
         "--controller-host",
         default=os.getenv("CONTROLLER_HOST", "controller"),
         help="Host o IP del controlador SDN",
+    )
+    parser.add_argument(
+        "--controller-hosts",
+        default=os.getenv("CONTROLLER_HOSTS", ""),
+        help="Lista separada por comas de controladores para modo multi-controlador",
     )
     parser.add_argument(
         "--controller-port",
@@ -107,6 +113,22 @@ def main() -> int:
     signal.signal(signal.SIGINT, handle_signal)
 
     net.start()
+
+    if args.mode == "controller" and args.controller_hosts.strip():
+        targets = []
+        for host in [h.strip() for h in args.controller_hosts.split(",") if h.strip()]:
+            resolved = host
+            for _ in range(10):
+                try:
+                    resolved = socket.gethostbyname(host)
+                    break
+                except socket.gaierror:
+                    time.sleep(1)
+            targets.append(f"tcp:{resolved}:{args.controller_port}")
+        if targets:
+            info(f"*** Configurando multi-controlador en s1: {' '.join(targets)}\n")
+            subprocess.run(["ovs-vsctl", "set-controller", "s1", *targets], check=True)
+
     info("*** Topología NETCONTROL iniciada\n")
     info(f"*** Hosts: {[h.name for h in net.hosts]}\n")
     info(f"*** Switches: {[s.name for s in net.switches]}\n")

@@ -10,6 +10,31 @@ services:
     environment:
       - CONTROLLER_PORT=${CONTROLLER_PORT:-6653}
       - RYU_INTERNAL_REST_PORT=8080
+      - CONTROLLER_ROLE=master
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8080/stats/switches"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    mem_limit: 256m
+    cpus: 0.5
+    networks:
+      - netcontrol-net
+    restart: unless-stopped
+
+  controller-2:
+    build:
+      context: ./controller
+      dockerfile: Dockerfile
+    container_name: netcontrol-controller-2
+    ports:
+      - "${RYU_REST_PORT_2:-8082}:8080"
+      - "${RYU_OF_PORT_2:-6654}:6653"
+    environment:
+      - CONTROLLER_PORT=${CONTROLLER_PORT:-6653}
+      - RYU_INTERNAL_REST_PORT=8080
+      - CONTROLLER_ROLE=slave
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:8080/stats/switches"]
       interval: 5s
@@ -31,11 +56,14 @@ services:
     depends_on:
       controller:
         condition: service_healthy
+      controller-2:
+        condition: service_healthy
     volumes:
       - /lib/modules:/lib/modules:ro
     environment:
       - TOPOLOGY_MODE=${TOPOLOGY_MODE:-controller}
       - CONTROLLER_HOST=${CONTROLLER_HOST:-controller}
+      - CONTROLLER_HOSTS=${CONTROLLER_HOSTS:-controller,controller-2}
       - CONTROLLER_PORT=${CONTROLLER_PORT:-6653}
       - OPENFLOW_VERSION=${OPENFLOW_VERSION:-OpenFlow13}
     mem_limit: 512m
@@ -59,6 +87,7 @@ services:
       - APP_ENV=${APP_ENV:-development}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
       - CONTROLLER_REST_URL=${CONTROLLER_REST_URL:-http://controller:8080}
+      - CONTROLLER_REST_URLS=${CONTROLLER_REST_URLS:-http://controller:8080,http://controller-2:8080}
       - DATABASE_PATH=/app/data/netcontrol.db
       - JWT_SECRET=${JWT_SECRET:-netcontrol-dev-secret-change-me}
       - JWT_EXPIRE_MINUTES=${JWT_EXPIRE_MINUTES:-60}

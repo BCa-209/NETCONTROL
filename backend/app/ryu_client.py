@@ -1,6 +1,6 @@
-"""Cliente HTTP asíncrono para comunicarse con la API REST de Ryu."""
+"""Cliente HTTP asíncrono con failover multi-controlador hacia Ryu."""
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -14,27 +14,57 @@ class ControllerResponseError(Exception):
 
 
 class RyuClient:
-    """Adaptador de comunicación hacia Ryu (ofctl_rest y rest_topology)."""
+    """Adaptador de comunicación hacia Ryu (ofctl_rest, rest_topology y failover)."""
 
-    def __init__(self, base_url: str, timeout: float = 3.0) -> None:
-        self.base_url = base_url.rstrip("/")
+    def __init__(
+        self,
+        base_url: str,
+        timeout: float = 3.0,
+        urls: Optional[List[str]] = None,
+    ) -> None:
+        self.urls = [u.rstrip("/") for u in (urls or [base_url]) if u]
+        self.base_url = self.urls[0]
         self.timeout = timeout
 
-    async def _get(self, path: str) -> Any:
-        url = f"{self.base_url}{path}"
+    async def _promote_if_possible(self, client: httpx.AsyncClient, url: str) -> None:
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.get(url)
-        except httpx.RequestError as exc:
-            raise ControllerUnavailableError(
-                f"No se pudo conectar con el controlador SDN en {self.base_url}: {exc}"
-            ) from exc
+            await client.post(f"{url}/netcontrol/role", json={"role": "master"})
+        except httpx.RequestError:
+            pass
 
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        payload: Optional[Dict[str, Any]] = None,
+    ) -> httpx.Response:
+        last_exc: Optional[Exception] = None
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            for idx, candidate in enumerate(self.urls):
+                url = f"{candidate}{path}"
+                try:
+                    if method == "GET":
+                        response = await client.get(url)
+                    else:
+                        response = await client.post(url, json=payload)
+                    if idx > 0:
+                        self.base_url = candidate
+                        await self._promote_if_possible(client, candidate)
+                    return response
+                except httpx.RequestError as exc:
+                    last_exc = exc
+                    continue
+
+        raise ControllerUnavailableError(
+            f"No se pudo conectar con ningún controlador SDN ({', '.join(self.urls)}): {last_exc}"
+        ) from last_exc
+
+    async def _get(self, path: str) -> Any:
+        response = await self._request("GET", path)
         if response.status_code >= 400:
             raise ControllerResponseError(
                 f"El controlador respondió con HTTP {response.status_code} en {path}"
             )
-
         try:
             return response.json()
         except ValueError as exc:
@@ -43,15 +73,7 @@ class RyuClient:
             ) from exc
 
     async def _post(self, path: str, payload: Dict[str, Any]) -> Any:
-        url = f"{self.base_url}{path}"
-        try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.post(url, json=payload)
-        except httpx.RequestError as exc:
-            raise ControllerUnavailableError(
-                f"No se pudo conectar con el controlador SDN en {self.base_url}: {exc}"
-            ) from exc
-
+        response = await self._request("POST", path, payload=payload)
         if response.status_code >= 400:
             raise ControllerResponseError(
                 f"El controlador respondió con HTTP {response.status_code} en {path}: {response.text}"
@@ -101,3 +123,32 @@ class RyuClient:
             return dict(data) if isinstance(data, dict) else {}
         except ControllerResponseError:
             return {}
+
+    async def get_cluster_status(self) -> List[Dict[str, Any]]:
+        results: List[Dict[str, Any]] = []
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            for candidate in self.urls:
+                entry: Dict[str, Any] = {
+                    "url": candidate,
+                    "status": "disconnected",
+                    "role": "unknown",
+                    "switches": [],
+                }
+                try:
+                    sw_res = await client.get(f"{candidate}/stats/switches")
+                    if sw_res.status_code == 200:
+                        entry["status"] = "connected"
+                        entry["switches"] = sw_res.json()
+                    st_res = await client.get(f"{candidate}/netcontrol/stats")
+                    if st_res.status_code == 200:
+                        st_data = st_res.json()
+                        roles = st_data.get("negotiated_roles", {})
+                        entry["role"] = (
+                            next(iter(roles.values()), st_data.get("configured_role", "unknown"))
+                            if isinstance(roles, dict)
+                            else st_data.get("configured_role", "unknown")
+                        )
+                except httpx.RequestError:
+                    pass
+                results.append(entry)
+        return results

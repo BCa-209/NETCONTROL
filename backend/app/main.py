@@ -82,9 +82,11 @@ async def track_api_metrics(request: Request, call_next):
 
 def get_ryu_client() -> RyuClient:
     """Proveedor de dependencia para el cliente del controlador Ryu."""
+    urls = settings.get_controller_urls()
     return RyuClient(
-        base_url=settings.controller_rest_url,
+        base_url=urls[0],
         timeout=settings.controller_timeout_seconds,
+        urls=urls,
     )
 
 
@@ -230,11 +232,15 @@ async def controller_status(
 ) -> ControllerStatusResponse:
     """Consulta la disponibilidad del controlador SDN y los switches conectados."""
     switches = await ryu.get_switches()
+    cluster = []
+    if hasattr(ryu, "get_cluster_status"):
+        cluster = await ryu.get_cluster_status()
     return ControllerStatusResponse(
         status="connected",
         controller_url=ryu.base_url,
         switches_count=len(switches),
         switch_ids=switches,
+        controllers=cluster,
         timestamp=datetime.now(timezone.utc),
     )
 

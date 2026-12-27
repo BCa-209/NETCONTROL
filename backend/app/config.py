@@ -1,5 +1,7 @@
 """Configuración del backend mediante variables de entorno."""
 
+from typing import List
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,7 +12,15 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     controller_rest_url: str = "http://controller:8080"
+    controller_rest_urls: str = ""
     controller_timeout_seconds: float = 3.0
+
+    def get_controller_urls(self) -> List[str]:
+        if self.controller_rest_urls.strip():
+            urls = [u.strip().rstrip("/") for u in self.controller_rest_urls.split(",") if u.strip()]
+            if urls:
+                return urls
+        return [self.controller_rest_url.rstrip("/")]
 
     # Persistencia SQLite
     database_path: str = "/app/data/netcontrol.db"
