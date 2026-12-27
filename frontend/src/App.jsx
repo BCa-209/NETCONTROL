@@ -28,6 +28,7 @@ export default function App() {
   const [events, setEvents] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [usersList, setUsersList] = useState([]);
+  const [anomalies, setAnomalies] = useState([]);
   const [userForm, setUserForm] = useState({ username: "", password: "", role: "operador" });
 
   const [form, setForm] = useState(INITIAL_FORM);
@@ -44,13 +45,14 @@ export default function App() {
         api.getFlows(),
         api.getPolicies(),
         api.getEvents(50),
+        api.getAnomalies(),
       ];
       if (user.role === "administrador") {
         requests.push(api.getAudit(100));
         requests.push(api.getUsers());
       }
 
-      const [ctrlRes, topoRes, nodesRes, flowsRes, polRes, evRes, auditRes, usersRes] =
+      const [ctrlRes, topoRes, nodesRes, flowsRes, polRes, evRes, anomRes, auditRes, usersRes] =
         await Promise.allSettled(requests);
 
       if (ctrlRes.status === "rejected" && ctrlRes.reason?.status === 401) {
@@ -68,6 +70,7 @@ export default function App() {
       if (flowsRes.status === "fulfilled") setFlows(flowsRes.value);
       if (polRes.status === "fulfilled") setPolicies(polRes.value.policies || []);
       if (evRes.status === "fulfilled") setEvents(evRes.value.events || []);
+      if (anomRes.status === "fulfilled") setAnomalies(anomRes.value.anomalies || []);
       if (auditRes && auditRes.status === "fulfilled") setAuditLogs(auditRes.value.logs || []);
       if (usersRes && usersRes.status === "fulfilled") setUsersList(usersRes.value.users || []);
     } catch (err) {
@@ -153,6 +156,47 @@ export default function App() {
     try {
       await api.deleteUser(username);
       setFeedback({ type: "success", text: `Usuario "${username}" eliminado.` });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleScanAnomalies = async () => {
+    setBusy(true);
+    try {
+      await api.scanAnomalies();
+      await loadAll();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleApproveAnomaly = async (id) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      const res = await api.approveAnomaly(id);
+      setFeedback({
+        type: "success",
+        text: `Mitigación aprobada e instalada en el switch (política id=${res.policy.id}).`,
+      });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDismissAnomaly = async (id) => {
+    setBusy(true);
+    try {
+      await api.dismissAnomaly(id);
       await loadAll();
     } catch (err) {
       setFeedback({ type: "error", text: err.message });
@@ -279,6 +323,9 @@ export default function App() {
           </button>
           <button className={tab === "eventos" ? "active" : ""} onClick={() => setTab("eventos")}>
             Eventos ({events.length})
+          </button>
+          <button className={tab === "anomalias" ? "active" : ""} onClick={() => setTab("anomalias")}>
+            Anomalías ({anomalies.length})
           </button>
           {isAdmin && (
             <>
@@ -549,6 +596,74 @@ export default function App() {
                       </td>
                       <td>{ev.source}</td>
                       <td>{ev.message}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+
+        {tab === "anomalias" && (
+          <div className="panel">
+            <div className="panel-header">
+              <h3>Detección de anomalías y mitigación asistida</h3>
+              <button className="btn-secondary" onClick={handleScanAnomalies} disabled={busy}>
+                Analizar tráfico ahora
+              </button>
+            </div>
+            {anomalies.length === 0 ? (
+              <p className="muted">No se han detectado anomalías estadísticas en la ventana actual.</p>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Severidad</th>
+                    <th>Motivo</th>
+                    <th>Mitigación sugerida</th>
+                    <th>Estado</th>
+                    {canWritePolicies && <th>Acciones</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {anomalies.map((a) => (
+                    <tr key={a.id}>
+                      <td>{new Date(a.timestamp).toLocaleString()}</td>
+                      <td>
+                        <span className={`badge ${a.severity === "critical" ? "badge-err" : "badge-ok"}`}>
+                          {a.severity}
+                        </span>
+                      </td>
+                      <td>{a.reason}</td>
+                      <td>
+                        <code>
+                          {a.suggested_policy.action} {a.suggested_policy.src_ip}→{a.suggested_policy.dst_ip}
+                        </code>
+                      </td>
+                      <td>{a.status}</td>
+                      {canWritePolicies && (
+                        <td style={{ display: "flex", gap: "0.4rem" }}>
+                          {a.status === "pending_approval" && (
+                            <>
+                              <button
+                                className="btn-primary"
+                                disabled={busy}
+                                onClick={() => handleApproveAnomaly(a.id)}
+                              >
+                                Aprobar
+                              </button>
+                              <button
+                                className="btn-secondary"
+                                disabled={busy}
+                                onClick={() => handleDismissAnomaly(a.id)}
+                              >
+                                Descartar
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from app.anomaly import anomaly_detector
 from app.audit import audit_store
 from app.auth import (
     authenticate_user,
@@ -735,3 +736,78 @@ async def list_alerts(
     """Lista las alertas recientes recibidas desde Alertmanager."""
     alerts = metrics_collector.get_recent_alerts()
     return {"alerts": alerts, "total": len(alerts)}
+
+
+@app.get("/api/v1/anomalies", tags=["Anomalías"])
+async def list_anomalies(
+    _user: Dict[str, str] = Depends(get_current_user),
+) -> dict:
+    """Lista las anomalías detectadas y sus propuestas de mitigación."""
+    items = anomaly_detector.list_anomalies()
+    return {
+        "anomalies": items,
+        "total": len(items),
+        "window_samples": anomaly_detector.window_stats(),
+    }
+
+
+@app.post("/api/v1/anomalies/scan", tags=["Anomalías"])
+async def scan_anomalies(
+    _user: Dict[str, str] = Depends(get_current_user),
+    ryu: RyuClient = Depends(get_ryu_client),
+) -> dict:
+    """Recolecta métricas actuales y ejecuta una evaluación inmediata de anomalías."""
+    await metrics_collector.collect(ryu)
+    items = anomaly_detector.list_anomalies()
+    return {
+        "anomalies": items,
+        "total": len(items),
+        "window_samples": anomaly_detector.window_stats(),
+    }
+
+
+@app.post("/api/v1/anomalies/{anomaly_id}/approve", tags=["Anomalías"])
+async def approve_anomaly_mitigation(
+    anomaly_id: int,
+    user: Dict[str, str] = Depends(require_policy_writer),
+    ryu: RyuClient = Depends(get_ryu_client),
+) -> dict:
+    """Aprueba e instala en el switch la política de mitigación sugerida para una anomalía."""
+    item = anomaly_detector.get_anomaly(anomaly_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail=f"Anomalía {anomaly_id} no encontrada")
+    if item["status"] == "approved":
+        raise HTTPException(status_code=409, detail="La mitigación ya fue aprobada")
+
+    policy_payload = PolicyCreate(**item["suggested_policy"])
+    created = await create_policy(payload=policy_payload, user=user, ryu=ryu)
+    updated = anomaly_detector.mark_approved(anomaly_id, created.id)
+    audit_store.record(
+        username=user["username"],
+        role=user["role"],
+        operation="APPROVE_ANOMALY_MITIGATION",
+        resource=f"anomaly:{anomaly_id}",
+        result="SUCCESS",
+        detail=f"Mitigación aprobada -> política id={created.id}",
+    )
+    return {"anomaly": updated, "policy": created}
+
+
+@app.post("/api/v1/anomalies/{anomaly_id}/dismiss", tags=["Anomalías"])
+async def dismiss_anomaly(
+    anomaly_id: int,
+    user: Dict[str, str] = Depends(require_policy_writer),
+) -> dict:
+    """Descarta una anomalía sin modificar el plano de datos."""
+    updated = anomaly_detector.dismiss(anomaly_id)
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"Anomalía {anomaly_id} no encontrada")
+    audit_store.record(
+        username=user["username"],
+        role=user["role"],
+        operation="DISMISS_ANOMALY",
+        resource=f"anomaly:{anomaly_id}",
+        result="SUCCESS",
+        detail="Anomalía descartada manualmente",
+    )
+    return {"anomaly": updated}

@@ -377,15 +377,15 @@ desde el panel sin reiniciar el backend, quedando cada cambio auditado.
 
 #### Tareas
 
--   [ ] Recolectar series temporales de tráfico (bytes/s, paquetes/s,
+-   [x] Recolectar series temporales de tráfico (bytes/s, paquetes/s,
     `Packet-In`/s y descartes) en ventanas deslizantes.
--   [ ] Implementar detector estadístico de anomalías (media móvil /
+-   [x] Implementar detector estadístico de anomalías (media móvil /
     z-score o detección de escaneos y ráfagas inusuales).
--   [ ] Generar eventos y alertas clasificadas por severidad en
+-   [x] Generar eventos y alertas clasificadas por severidad en
     `/api/v1/events`.
--   [ ] Proponer reglas de mitigación sugeridas para aprobación manual
+-   [x] Proponer reglas de mitigación sugeridas para aprobación manual
     del administrador (sin bloqueo autónomo no autorizado).
--   [ ] Probar el detector con tráfico anómalo controlado (`iperf3` /
+-   [x] Probar el detector con tráfico anómalo controlado (`iperf3` /
     ráfagas ICMP) sin afectar el plano de datos normal.
 
 #### Prueba de salida

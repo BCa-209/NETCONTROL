@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Tuple
 
 from prometheus_client import CollectorRegistry, Counter, Gauge, Histogram, generate_latest
 
+from app.anomaly import anomaly_detector
 from app.events import event_store
 from app.policies import policy_store
 from app.ryu_client import ControllerResponseError, ControllerUnavailableError, RyuClient
@@ -194,6 +195,9 @@ class MetricsCollector:
                     )
 
                 ports = await ryu.get_ports(dpid)
+                total_rx_b = 0.0
+                total_rx_p = 0.0
+                total_rx_d = 0.0
                 for p in ports:
                     port_label = str(p.get("port_no", "unknown"))
                     rx_b = float(p.get("rx_bytes", 0))
@@ -204,6 +208,11 @@ class MetricsCollector:
                     tx_d = float(p.get("tx_dropped", 0))
                     rx_e = float(p.get("rx_errors", 0))
                     tx_e = float(p.get("tx_errors", 0))
+
+                    if port_label != "LOCAL":
+                        total_rx_b += rx_b
+                        total_rx_p += rx_p
+                        total_rx_d += rx_d
 
                     g_rx_bytes.labels(dpid=dpid_str, port=port_label).set(rx_b)
                     g_tx_bytes.labels(dpid=dpid_str, port=port_label).set(tx_b)
@@ -226,6 +235,14 @@ class MetricsCollector:
                             "tx_errors": int(tx_e),
                         }
                     )
+
+                anomaly_detector.ingest(
+                    dpid=dpid,
+                    rx_bytes=total_rx_b,
+                    rx_packets=total_rx_p,
+                    rx_dropped=total_rx_d,
+                    packet_in_total=float(packet_in_summary.get(dpid_str, 0)),
+                )
 
             summary = {
                 "source": ryu.base_url,

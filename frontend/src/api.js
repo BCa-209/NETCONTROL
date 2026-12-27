@@ -91,4 +91,8 @@ export const api = {
     }),
   deleteUser: (username) =>
     request(`/users/${encodeURIComponent(username)}`, { method: "DELETE" }),
+  getAnomalies: () => request("/anomalies"),
+  scanAnomalies: () => request("/anomalies/scan", { method: "POST" }),
+  approveAnomaly: (id) => request(`/anomalies/${id}/approve`, { method: "POST" }),
+  dismissAnomaly: (id) => request(`/anomalies/${id}/dismiss`, { method: "POST" }),
 };
