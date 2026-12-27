@@ -11,9 +11,13 @@ from app.audit import audit_store
 from app.auth import (
     authenticate_user,
     create_access_token,
+    create_refresh_token,
+    decode_refresh_token,
     get_current_user,
     require_admin,
+    require_policy_writer,
 )
+from app.users import user_store
 from app.config import settings
 from app.events import event_store
 from app.metrics import metrics_collector
@@ -36,16 +40,22 @@ from app.schemas import (
     HealthResponse,
     HostNode,
     LoginRequest,
+    LogoutRequest,
     NodesResponse,
     PoliciesResponse,
     PolicyCreate,
     PolicyRecord,
     PolicyResetResponse,
+    RefreshRequest,
     SwitchNode,
     TokenResponse,
     TopologyLink,
     TopologyResponse,
+    UserCreate,
     UserInfo,
+    UserRecord,
+    UsersResponse,
+    UserUpdate,
 )
 
 app = FastAPI(
@@ -130,7 +140,7 @@ async def health_check() -> HealthResponse:
 
 @app.post("/api/v1/auth/login", response_model=TokenResponse, tags=["Autenticación"])
 async def login(payload: LoginRequest) -> TokenResponse:
-    """Autentica usuario y emite un token JWT con su rol."""
+    """Autentica usuario y emite tokens JWT (access y refresh)."""
     account = authenticate_user(payload.username, payload.password)
     if account is None:
         audit_store.record(
@@ -139,11 +149,12 @@ async def login(payload: LoginRequest) -> TokenResponse:
             operation="LOGIN",
             resource="auth",
             result="DENIED",
-            detail="Credenciales inválidas",
+            detail="Credenciales inválidas o usuario deshabilitado",
         )
         raise HTTPException(status_code=401, detail="Credenciales inválidas")
 
-    token = create_access_token(account.username, account.role)
+    access_token = create_access_token(account.username, account.role)
+    refresh_token, _, _ = create_refresh_token(account.username)
     audit_store.record(
         username=account.username,
         role=account.role,
@@ -153,9 +164,52 @@ async def login(payload: LoginRequest) -> TokenResponse:
         detail="Sesión iniciada",
     )
     return TokenResponse(
-        access_token=token,
+        access_token=access_token,
+        refresh_token=refresh_token,
         user=UserInfo(username=account.username, role=account.role),
     )
+
+
+@app.post("/api/v1/auth/refresh", response_model=TokenResponse, tags=["Autenticación"])
+async def refresh_session(payload: RefreshRequest) -> TokenResponse:
+    """Rota el refresh token y emite un nuevo access token JWT."""
+    username, jti = decode_refresh_token(payload.refresh_token)
+    account = user_store.get_user(username)
+    if account is None or not account.active:
+        user_store.revoke_refresh_token(jti)
+        raise HTTPException(status_code=401, detail="Usuario deshabilitado o inexistente")
+
+    user_store.revoke_refresh_token(jti)
+    new_access = create_access_token(account.username, account.role)
+    new_refresh, _, _ = create_refresh_token(account.username)
+    return TokenResponse(
+        access_token=new_access,
+        refresh_token=new_refresh,
+        user=UserInfo(username=account.username, role=account.role),
+    )
+
+
+@app.post("/api/v1/auth/logout", tags=["Autenticación"])
+async def logout(
+    payload: LogoutRequest,
+    user: Dict[str, str] = Depends(get_current_user),
+) -> dict:
+    """Revoca el refresh token de la sesión actual."""
+    try:
+        username, jti = decode_refresh_token(payload.refresh_token)
+        if username == user["username"]:
+            user_store.revoke_refresh_token(jti)
+    except HTTPException:
+        pass
+    audit_store.record(
+        username=user["username"],
+        role=user["role"],
+        operation="LOGOUT",
+        resource="auth",
+        result="SUCCESS",
+        detail="Sesión cerrada y refresh token revocado",
+    )
+    return {"detail": "Sesión cerrada correctamente"}
 
 
 @app.get("/api/v1/auth/me", response_model=UserInfo, tags=["Autenticación"])
@@ -290,7 +344,7 @@ async def get_events(
 )
 async def create_policy(
     payload: PolicyCreate,
-    user: Dict[str, str] = Depends(require_admin),
+    user: Dict[str, str] = Depends(require_policy_writer),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> PolicyRecord:
     """Crea, instala en OpenFlow y verifica en el switch una política de comunicación."""
@@ -402,7 +456,7 @@ async def list_policies(
 @app.delete("/api/v1/policies/{policy_id}", tags=["Políticas"])
 async def delete_policy(
     policy_id: int,
-    user: Dict[str, str] = Depends(require_admin),
+    user: Dict[str, str] = Depends(require_policy_writer),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> dict:
     """Elimina una política del switch y verifica su retirada del plano de datos."""
@@ -458,7 +512,7 @@ async def delete_policy(
     tags=["Políticas"],
 )
 async def reset_policies(
-    user: Dict[str, str] = Depends(require_admin),
+    user: Dict[str, str] = Depends(require_policy_writer),
     ryu: RyuClient = Depends(get_ryu_client),
 ) -> PolicyResetResponse:
     """Revierte todas las políticas gestionadas por NETCONTROL y verifica el estado limpio."""
@@ -527,6 +581,119 @@ async def list_audit_logs(
     """Consulta el historial persistente de auditoría administrativa (solo administrador)."""
     logs = audit_store.list_logs(limit=limit, username=username, operation=operation)
     return AuditResponse(logs=logs, total=len(logs))
+
+
+@app.get("/api/v1/users", response_model=UsersResponse, tags=["Usuarios"])
+async def list_users(
+    _admin: Dict[str, str] = Depends(require_admin),
+) -> UsersResponse:
+    """Lista las cuentas registradas en la base de datos (solo administrador)."""
+    accounts = user_store.list_users()
+    users = [
+        UserRecord(
+            username=a.username,
+            role=a.role,
+            active=a.active,
+            created_at=a.created_at,
+        )
+        for a in accounts
+    ]
+    return UsersResponse(users=users, total=len(users))
+
+
+@app.post("/api/v1/users", response_model=UserRecord, status_code=201, tags=["Usuarios"])
+async def create_user_account(
+    payload: UserCreate,
+    admin: Dict[str, str] = Depends(require_admin),
+) -> UserRecord:
+    """Crea un nuevo usuario con rol asignado (solo administrador)."""
+    if user_store.get_user(payload.username) is not None:
+        raise HTTPException(status_code=409, detail=f"El usuario '{payload.username}' ya existe")
+
+    account = user_store.create_user(payload.username, payload.password, payload.role)
+    audit_store.record(
+        username=admin["username"],
+        role=admin["role"],
+        operation="CREATE_USER",
+        resource=f"user:{account.username}",
+        result="SUCCESS",
+        detail=f"Usuario creado con rol {account.role}",
+    )
+    return UserRecord(
+        username=account.username,
+        role=account.role,
+        active=account.active,
+        created_at=account.created_at,
+    )
+
+
+@app.patch("/api/v1/users/{username}", response_model=UserRecord, tags=["Usuarios"])
+async def update_user_account(
+    username: str,
+    payload: UserUpdate,
+    admin: Dict[str, str] = Depends(require_admin),
+) -> UserRecord:
+    """Actualiza rol, estado (activo/deshabilitado) o contraseña de un usuario."""
+    if username == admin["username"] and payload.active is False:
+        raise HTTPException(status_code=400, detail="No puedes deshabilitar tu propia cuenta")
+    if username == admin["username"] and payload.role and payload.role != "administrador":
+        raise HTTPException(status_code=400, detail="No puedes degradar tu propio rol")
+
+    updated = user_store.update_user(
+        username=username,
+        role=payload.role,
+        active=payload.active,
+        password=payload.password,
+    )
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"Usuario '{username}' no encontrado")
+
+    changes = []
+    if payload.role is not None:
+        changes.append(f"role={payload.role}")
+    if payload.active is not None:
+        changes.append(f"active={payload.active}")
+    if payload.password is not None:
+        changes.append("password_updated")
+
+    audit_store.record(
+        username=admin["username"],
+        role=admin["role"],
+        operation="UPDATE_USER",
+        resource=f"user:{username}",
+        result="SUCCESS",
+        detail=", ".join(changes) if changes else "Sin cambios",
+    )
+    return UserRecord(
+        username=updated.username,
+        role=updated.role,
+        active=updated.active,
+        created_at=updated.created_at,
+    )
+
+
+@app.delete("/api/v1/users/{username}", tags=["Usuarios"])
+async def delete_user_account(
+    username: str,
+    admin: Dict[str, str] = Depends(require_admin),
+) -> dict:
+    """Elimina una cuenta de usuario (solo administrador)."""
+    if username == admin["username"]:
+        raise HTTPException(status_code=400, detail="No puedes eliminar tu propia cuenta")
+
+    deleted = user_store.delete_user(username)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Usuario '{username}' no encontrado")
+
+    audit_store.record(
+        username=admin["username"],
+        role=admin["role"],
+        operation="DELETE_USER",
+        resource=f"user:{username}",
+        result="SUCCESS",
+        detail=f"Usuario '{username}' eliminado",
+    )
+    return {"detail": "Usuario eliminado", "username": username}
 
 
 @app.get("/metrics", include_in_schema=False)

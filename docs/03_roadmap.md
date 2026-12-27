@@ -356,14 +356,14 @@ NETCONTROL.
 
 #### Tareas
 
--   [ ] Migrar el directorio de usuarios a base de datos persistente
+-   [x] Migrar el directorio de usuarios a base de datos persistente
     (SQLite o PostgreSQL) con gestión CRUD desde API.
--   [ ] Implementar flujo de `refresh token` y revocación de sesiones.
--   [ ] Añadir interfaz de administración de usuarios y cambio de
+-   [x] Implementar flujo de `refresh token` y revocación de sesiones.
+-   [x] Añadir interfaz de administración de usuarios y cambio de
     contraseñas para el rol `administrador`.
--   [ ] Incorporar roles granulares o permisos por operación (ej.
+-   [x] Incorporar roles granulares o permisos por operación (ej.
     operador de red vs. auditor de solo lectura).
--   [ ] Ampliar pruebas automatizadas de ciclo de vida de usuarios y
+-   [x] Ampliar pruebas automatizadas de ciclo de vida de usuarios y
     expiración de tokens.
 
 #### Prueba de salida

@@ -136,13 +136,46 @@ class LoginRequest(BaseModel):
 
 class UserInfo(BaseModel):
     username: str
-    role: Literal["administrador", "observador"]
+    role: Literal["administrador", "operador", "observador"]
 
 
 class TokenResponse(BaseModel):
     access_token: str
+    refresh_token: Optional[str] = None
     token_type: str = "bearer"
     user: UserInfo
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=10)
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str = Field(min_length=10)
+
+
+class UserCreate(BaseModel):
+    username: str = Field(min_length=2, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
+    password: str = Field(min_length=6, max_length=128)
+    role: Literal["administrador", "operador", "observador"] = "observador"
+
+
+class UserUpdate(BaseModel):
+    role: Optional[Literal["administrador", "operador", "observador"]] = None
+    active: Optional[bool] = None
+    password: Optional[str] = Field(default=None, min_length=6, max_length=128)
+
+
+class UserRecord(BaseModel):
+    username: str
+    role: Literal["administrador", "operador", "observador"]
+    active: bool
+    created_at: datetime
+
+
+class UsersResponse(BaseModel):
+    users: List[UserRecord]
+    total: int
 
 
 class AuditLogItem(BaseModel):

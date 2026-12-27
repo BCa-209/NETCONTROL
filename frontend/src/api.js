@@ -1,12 +1,14 @@
 const BASE = "/api/v1";
 
 let authToken = null;
+let refreshToken = null;
 
-export function setAuthToken(token) {
-  authToken = token;
+export function setAuthTokens(access, refresh = null) {
+  authToken = access;
+  refreshToken = refresh;
 }
 
-async function request(path, options = {}) {
+async function rawFetch(path, options = {}) {
   const headers = {
     "Content-Type": "application/json",
     ...(options.headers || {}),
@@ -14,11 +16,26 @@ async function request(path, options = {}) {
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;
   }
+  return fetch(`${BASE}${path}`, { ...options, headers });
+}
 
-  const response = await fetch(`${BASE}${path}`, {
-    ...options,
-    headers,
-  });
+async function request(path, options = {}, allowRetry = true) {
+  let response = await rawFetch(path, options);
+
+  if (response.status === 401 && allowRetry && refreshToken && !path.startsWith("/auth/")) {
+    const refreshRes = await fetch(`${BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (refreshRes.ok) {
+      const tokens = await refreshRes.json();
+      setAuthTokens(tokens.access_token, tokens.refresh_token);
+      response = await rawFetch(path, options);
+    } else {
+      setAuthTokens(null, null);
+    }
+  }
 
   const text = await response.text();
   let data = null;
@@ -44,7 +61,14 @@ export const api = {
     request("/auth/login", {
       method: "POST",
       body: JSON.stringify({ username, password }),
-    }),
+    }, false),
+  logout: () =>
+    refreshToken
+      ? request("/auth/logout", {
+          method: "POST",
+          body: JSON.stringify({ refresh_token: refreshToken }),
+        }, false)
+      : Promise.resolve(),
   getHealth: () => request("/health"),
   getControllerStatus: () => request("/controller/status"),
   getTopology: () => request("/topology"),
@@ -57,4 +81,14 @@ export const api = {
   resetPolicies: () => request("/policies/reset", { method: "POST" }),
   getEvents: (limit = 50) => request(`/events?limit=${limit}`),
   getAudit: (limit = 100) => request(`/audit?limit=${limit}`),
+  getUsers: () => request("/users"),
+  createUser: (payload) =>
+    request("/users", { method: "POST", body: JSON.stringify(payload) }),
+  updateUser: (username, payload) =>
+    request(`/users/${encodeURIComponent(username)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  deleteUser: (username) =>
+    request(`/users/${encodeURIComponent(username)}`, { method: "DELETE" }),
 };

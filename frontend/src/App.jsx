@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { api, setAuthToken } from "./api";
+import { api, setAuthTokens } from "./api";
 import TopologyView from "./components/TopologyView";
 
 const INITIAL_FORM = {
@@ -27,6 +27,8 @@ export default function App() {
   const [policies, setPolicies] = useState([]);
   const [events, setEvents] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
+  const [usersList, setUsersList] = useState([]);
+  const [userForm, setUserForm] = useState({ username: "", password: "", role: "operador" });
 
   const [form, setForm] = useState(INITIAL_FORM);
   const [busy, setBusy] = useState(false);
@@ -45,13 +47,14 @@ export default function App() {
       ];
       if (user.role === "administrador") {
         requests.push(api.getAudit(100));
+        requests.push(api.getUsers());
       }
 
-      const [ctrlRes, topoRes, nodesRes, flowsRes, polRes, evRes, auditRes] =
+      const [ctrlRes, topoRes, nodesRes, flowsRes, polRes, evRes, auditRes, usersRes] =
         await Promise.allSettled(requests);
 
       if (ctrlRes.status === "rejected" && ctrlRes.reason?.status === 401) {
-        setAuthToken(null);
+        setAuthTokens(null, null);
         setUser(null);
         setLoginError("Sesión expirada. Inicia sesión nuevamente.");
         return;
@@ -66,6 +69,7 @@ export default function App() {
       if (polRes.status === "fulfilled") setPolicies(polRes.value.policies || []);
       if (evRes.status === "fulfilled") setEvents(evRes.value.events || []);
       if (auditRes && auditRes.status === "fulfilled") setAuditLogs(auditRes.value.logs || []);
+      if (usersRes && usersRes.status === "fulfilled") setUsersList(usersRes.value.users || []);
     } catch (err) {
       setFeedback({ type: "error", text: err.message });
     }
@@ -89,7 +93,7 @@ export default function App() {
     setLoginError(null);
     try {
       const res = await api.login(loginUser.trim(), loginPassword);
-      setAuthToken(res.access_token);
+      setAuthTokens(res.access_token, res.refresh_token);
       setUser(res.user);
       setLoginPassword("");
       setFeedback(null);
@@ -100,11 +104,61 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
-    setAuthToken(null);
+  const handleLogout = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignore logout error
+    }
+    setAuthTokens(null, null);
     setUser(null);
     setAuditLogs([]);
+    setUsersList([]);
     setTab("resumen");
+  };
+
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await api.createUser(userForm);
+      setFeedback({ type: "success", text: `Usuario "${userForm.username}" creado correctamente.` });
+      setUserForm({ username: "", password: "", role: "operador" });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateUser = async (username, patch) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await api.updateUser(username, patch);
+      setFeedback({ type: "success", text: `Usuario "${username}" actualizado.` });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteUser = async (username) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await api.deleteUser(username);
+      setFeedback({ type: "success", text: `Usuario "${username}" eliminado.` });
+      await loadAll();
+    } catch (err) {
+      setFeedback({ type: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
   };
 
   const handleCreatePolicy = async (e) => {
@@ -198,6 +252,7 @@ export default function App() {
   }
 
   const isAdmin = user.role === "administrador";
+  const canWritePolicies = user.role === "administrador" || user.role === "operador";
   const isConnected = controllerStatus?.status === "connected";
 
   return (
@@ -226,9 +281,14 @@ export default function App() {
             Eventos ({events.length})
           </button>
           {isAdmin && (
-            <button className={tab === "auditoria" ? "active" : ""} onClick={() => setTab("auditoria")}>
-              Auditoría ({auditLogs.length})
-            </button>
+            <>
+              <button className={tab === "auditoria" ? "active" : ""} onClick={() => setTab("auditoria")}>
+                Auditoría ({auditLogs.length})
+              </button>
+              <button className={tab === "usuarios" ? "active" : ""} onClick={() => setTab("usuarios")}>
+                Usuarios ({usersList.length})
+              </button>
+            </>
           )}
         </nav>
 
@@ -322,7 +382,7 @@ export default function App() {
 
         {tab === "politicas" && (
           <div className="policies-layout">
-            {isAdmin && (
+            {canWritePolicies && (
               <form className="panel policy-form" onSubmit={handleCreatePolicy}>
                 <h3>Nueva política de comunicación</h3>
                 <label>
@@ -399,7 +459,7 @@ export default function App() {
             <div className="panel">
               <div className="panel-header">
                 <h3>Políticas instaladas</h3>
-                {isAdmin && (
+                {canWritePolicies && (
                   <button
                     className="btn-danger"
                     onClick={handleResetPolicies}
@@ -420,7 +480,7 @@ export default function App() {
                       <th>Acción</th>
                       <th>Proto / Prio</th>
                       <th>Estado</th>
-                      {isAdmin && <th>Acciones</th>}
+                      {canWritePolicies && <th>Acciones</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -443,7 +503,7 @@ export default function App() {
                             {p.verified ? "Verificada" : p.status}
                           </span>
                         </td>
-                        {isAdmin && (
+                        {canWritePolicies && (
                           <td>
                             <button
                               className="btn-danger-sm"
@@ -532,6 +592,104 @@ export default function App() {
                 </tbody>
               </table>
             )}
+          </div>
+        )}
+        {tab === "usuarios" && isAdmin && (
+          <div className="policies-layout">
+            <form className="panel policy-form" onSubmit={handleCreateUser}>
+              <h3>Crear cuenta de usuario</h3>
+              <label>
+                Usuario
+                <input
+                  type="text"
+                  value={userForm.username}
+                  onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
+                  required
+                  minLength={2}
+                />
+              </label>
+              <label>
+                Contraseña (mín. 6 caracteres)
+                <input
+                  type="password"
+                  value={userForm.password}
+                  onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                  required
+                  minLength={6}
+                />
+              </label>
+              <label>
+                Rol
+                <select
+                  value={userForm.role}
+                  onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
+                >
+                  <option value="operador">Operador (gestiona políticas)</option>
+                  <option value="observador">Observador (solo lectura)</option>
+                  <option value="administrador">Administrador (acceso total)</option>
+                </select>
+              </label>
+              <button type="submit" className="btn-primary" disabled={busy}>
+                Crear usuario
+              </button>
+            </form>
+
+            <div className="panel">
+              <h3>Directorio de usuarios</h3>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Usuario</th>
+                    <th>Rol</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usersList.map((u) => (
+                    <tr key={u.username}>
+                      <td><code>{u.username}</code></td>
+                      <td>
+                        <select
+                          value={u.role}
+                          disabled={busy || u.username === user.username}
+                          onChange={(e) => handleUpdateUser(u.username, { role: e.target.value })}
+                        >
+                          <option value="administrador">administrador</option>
+                          <option value="operador">operador</option>
+                          <option value="observador">observador</option>
+                        </select>
+                      </td>
+                      <td>
+                        <span className={`badge ${u.active ? "badge-ok" : "badge-err"}`}>
+                          {u.active ? "Activo" : "Deshabilitado"}
+                        </span>
+                      </td>
+                      <td style={{ display: "flex", gap: "0.4rem" }}>
+                        {u.username !== user.username && (
+                          <>
+                            <button
+                              className="btn-secondary"
+                              disabled={busy}
+                              onClick={() => handleUpdateUser(u.username, { active: !u.active })}
+                            >
+                              {u.active ? "Deshabilitar" : "Habilitar"}
+                            </button>
+                            <button
+                              className="btn-danger-sm"
+                              disabled={busy}
+                              onClick={() => handleDeleteUser(u.username)}
+                            >
+                              Eliminar
+                            </button>
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </main>
