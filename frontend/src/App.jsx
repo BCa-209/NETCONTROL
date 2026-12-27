@@ -5,8 +5,9 @@ import TopologyView from "./components/TopologyView";
 const INITIAL_FORM = {
   name: "",
   dpid: 1,
+  apply_all_switches: true,
   src_ip: "10.0.0.1",
-  dst_ip: "10.0.0.2",
+  dst_ip: "10.0.0.3",
   action: "deny",
   priority: 200,
   protocol: "icmp",
@@ -497,6 +498,16 @@ export default function App() {
                     />
                   </label>
                 </div>
+                <label className="toggle">
+                  <input
+                    type="checkbox"
+                    checked={form.apply_all_switches}
+                    onChange={(e) =>
+                      setForm({ ...form, apply_all_switches: e.target.checked })
+                    }
+                  />
+                  Orquestar en todos los switches (distribuida)
+                </label>
                 <button type="submit" className="btn-primary" disabled={busy}>
                   {busy ? "Aplicando..." : "Instalar y verificar"}
                 </button>

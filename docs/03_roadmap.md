@@ -417,15 +417,15 @@ rol `MASTER` y los hosts mantienen conectividad verificable.
 
 #### Tareas
 
--   [ ] Ampliar la topología Mininet a múltiples switches OVS
+-   [x] Ampliar la topología Mininet a múltiples switches OVS
     interconectados (ej. `s1`---`s2`---`s3`) y hosts distribuidos.
--   [ ] Adaptar el backend FastAPI para orquestar políticas transversales
+-   [x] Adaptar el backend FastAPI para orquestar políticas transversales
     en múltiples `dpid` en una sola operación atómica.
--   [ ] Representar enlaces inter-switch y rutas activas en el diagrama
+-   [x] Representar enlaces inter-switch y rutas activas en el diagrama
     SVG del frontend React.
--   [ ] Incorporar verificación distribuida en todos los switches
+-   [x] Incorporar verificación distribuida en todos los switches
     involucrados antes de confirmar una política.
--   [ ] Documentar pruebas de conectividad y reversión en topología
+-   [x] Documentar pruebas de conectividad y reversión en topología
     multi-switch.
 
 #### Prueba de salida

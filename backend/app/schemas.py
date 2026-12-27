@@ -83,6 +83,8 @@ class EventsResponse(BaseModel):
 class PolicyCreate(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     dpid: int = Field(default=1, ge=1)
+    dpids: Optional[List[int]] = None
+    apply_all_switches: bool = False
     src_ip: str
     dst_ip: str
     action: Literal["allow", "deny"]
@@ -109,6 +111,7 @@ class PolicyRecord(BaseModel):
     cookie: int
     name: str
     dpid: int
+    dpids: List[int] = Field(default_factory=list)
     src_ip: str
     dst_ip: str
     action: Literal["allow", "deny"]

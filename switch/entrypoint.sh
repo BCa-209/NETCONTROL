@@ -14,13 +14,15 @@ service openvswitch-switch start
 echo "[switch] Limpiando estado previo de Mininet..."
 mn -c >/dev/null 2>&1 || true
 
+PROFILE="${TOPOLOGY_PROFILE:-distributed}"
 MODE="${TOPOLOGY_MODE:-standalone}"
 CTRL_HOST="${CONTROLLER_HOST:-controller}"
 CTRL_PORT="${CONTROLLER_PORT:-6653}"
 OF_VERSION="${OPENFLOW_VERSION:-OpenFlow13}"
 
-echo "[switch] Iniciando topología Mininet (modo=${MODE}, openflow=${OF_VERSION})..."
+echo "[switch] Iniciando topología Mininet (perfil=${PROFILE}, modo=${MODE}, openflow=${OF_VERSION})..."
 exec python3 /app/topology.py \
+    --profile "${PROFILE}" \
     --mode "${MODE}" \
     --controller-host "${CTRL_HOST}" \
     --controller-port "${CTRL_PORT}" \

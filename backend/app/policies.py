@@ -16,7 +16,9 @@ PROTOCOL_NUMBERS = {
 }
 
 
-def build_ryu_flow_payload(policy: PolicyCreate, cookie: int) -> Dict[str, Any]:
+def build_ryu_flow_payload(
+    policy: PolicyCreate, cookie: int, dpid: Optional[int] = None
+) -> Dict[str, Any]:
     """Traduce una política lógica a una regla compatible con ofctl_rest."""
     match: Dict[str, Any] = {
         "dl_type": 2048,
@@ -29,7 +31,7 @@ def build_ryu_flow_payload(policy: PolicyCreate, cookie: int) -> Dict[str, Any]:
     actions = [] if policy.action == "deny" else [{"type": "OUTPUT", "port": "NORMAL"}]
 
     return {
-        "dpid": policy.dpid,
+        "dpid": dpid if dpid is not None else policy.dpid,
         "cookie": cookie,
         "table_id": 0,
         "priority": policy.priority,
@@ -91,12 +93,15 @@ class PolicyStore:
         payload: PolicyCreate,
         verified: bool,
         status: str,
+        dpids: Optional[List[int]] = None,
     ) -> PolicyRecord:
+        target_dpids = dpids or [payload.dpid]
         return PolicyRecord(
             id=policy_id,
             cookie=cookie,
             name=payload.name,
-            dpid=payload.dpid,
+            dpid=target_dpids[0],
+            dpids=target_dpids,
             src_ip=payload.src_ip,
             dst_ip=payload.dst_ip,
             action=payload.action,

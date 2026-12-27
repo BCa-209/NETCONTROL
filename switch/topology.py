@@ -1,4 +1,4 @@
-"""Definición reproducible de la topología mínima de NETCONTROL en Mininet."""
+"""Definición reproducible de topologías de NETCONTROL en Mininet (mínima y distribuida)."""
 
 import argparse
 import os
@@ -16,7 +16,7 @@ from mininet.topo import Topo
 
 
 class NetcontrolMinimalTopo(Topo):
-    """Topología inicial: 1 switch Open vSwitch (s1) y 2 hosts (h1, h2)."""
+    """Topología mínima: 1 switch Open vSwitch (s1) y 2 hosts (h1, h2)."""
 
     def build(self) -> None:
         s1 = self.addSwitch("s1")
@@ -27,13 +27,38 @@ class NetcontrolMinimalTopo(Topo):
         self.addLink(h2, s1)
 
 
+class NetcontrolDistributedTopo(Topo):
+    """Topología distribuida multi-switch: s1---s2---s3 con hosts h1, h2, h3."""
+
+    def build(self) -> None:
+        s1 = self.addSwitch("s1", dpid="0000000000000001")
+        s2 = self.addSwitch("s2", dpid="0000000000000002")
+        s3 = self.addSwitch("s3", dpid="0000000000000003")
+
+        h1 = self.addHost("h1", ip="10.0.0.1/24", mac="00:00:00:00:00:01")
+        h2 = self.addHost("h2", ip="10.0.0.2/24", mac="00:00:00:00:00:02")
+        h3 = self.addHost("h3", ip="10.0.0.3/24", mac="00:00:00:00:00:03")
+
+        self.addLink(h1, s1)
+        self.addLink(h2, s2)
+        self.addLink(h3, s3)
+        self.addLink(s1, s2)
+        self.addLink(s2, s3)
+
+
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Topología mínima NETCONTROL")
+    parser = argparse.ArgumentParser(description="Topología NETCONTROL")
+    parser.add_argument(
+        "--profile",
+        choices=["minimal", "distributed"],
+        default=os.getenv("TOPOLOGY_PROFILE", "distributed"),
+        help="minimal (1 switch, 2 hosts) o distributed (3 switches s1-s2-s3, 3 hosts)",
+    )
     parser.add_argument(
         "--mode",
         choices=["standalone", "controller"],
         default=os.getenv("TOPOLOGY_MODE", "standalone"),
-        help="standalone (sin controlador, Etapa 2) o controller (OpenFlow remoto, Etapa 3+)",
+        help="standalone (sin controlador) o controller (OpenFlow remoto)",
     )
     parser.add_argument(
         "--controller-host",
@@ -67,7 +92,11 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     setLogLevel("info")
     args = parse_args()
-    topo = NetcontrolMinimalTopo()
+    topo = (
+        NetcontrolDistributedTopo()
+        if args.profile == "distributed"
+        else NetcontrolMinimalTopo()
+    )
 
     if args.mode == "standalone":
         net = Mininet(
@@ -89,7 +118,7 @@ def main() -> int:
                 info(f"*** Esperando resolución DNS de {args.controller_host} ({attempt}/10)...\n")
                 time.sleep(1)
 
-        info(f"*** Conectando switch al controlador {controller_ip}:{args.controller_port}\n")
+        info(f"*** Conectando switches al controlador {controller_ip}:{args.controller_port}\n")
         net = Mininet(
             topo=topo,
             switch=lambda name, **kw: OVSSwitch(
@@ -126,10 +155,11 @@ def main() -> int:
                     time.sleep(1)
             targets.append(f"tcp:{resolved}:{args.controller_port}")
         if targets:
-            info(f"*** Configurando multi-controlador en s1: {' '.join(targets)}\n")
-            subprocess.run(["ovs-vsctl", "set-controller", "s1", *targets], check=True)
+            for sw in net.switches:
+                info(f"*** Configurando multi-controlador en {sw.name}: {' '.join(targets)}\n")
+                subprocess.run(["ovs-vsctl", "set-controller", sw.name, *targets], check=True)
 
-    info("*** Topología NETCONTROL iniciada\n")
+    info(f"*** Topología NETCONTROL ({args.profile}) iniciada\n")
     info(f"*** Hosts: {[h.name for h in net.hosts]}\n")
     info(f"*** Switches: {[s.name for s in net.switches]}\n")
 
