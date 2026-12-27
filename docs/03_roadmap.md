@@ -47,6 +47,21 @@ después.
 
   10                      Documentación y entrega Informe, manual y
                                                   demostración
+
+  11                      Prometheus y Grafana    Persistencia, alertas
+                          avanzados (Rec.)        en UI y métricas SLA
+
+  12                      Autenticación y roles   Gestión dinámica de
+                          avanzados (Rec.)        usuarios y refresh JWT
+
+  13                      Detección de anomalías  Alertas estadísticas y
+                          (Opc.)                  mitigación asistida
+
+  14                      Múltiples controladores Failover OpenFlow
+                          (Opc.)                  MASTER/SLAVE validado
+
+  15                      Gestión distribuida     Topología multi-switch
+                          (Opc.)                  y políticas federadas
   -----------------------------------------------------------------------
 
 ## 3. Etapa 0 --- Análisis y viabilidad técnica
@@ -316,6 +331,109 @@ sustentadas.
 Un evaluador puede desplegar el laboratorio y repetir los experimentos
 utilizando la documentación.
 
+## 13.1. Ampliaciones recomendadas
+
+### Etapa 11 --- Prometheus y Grafana avanzados
+
+#### Tareas
+
+-   [ ] Configurar almacenamiento persistente para Prometheus (TSDB en
+    volumen Docker) y Grafana (dashboards y preferencias).
+-   [ ] Incorporar métricas por flujo OpenFlow, latencia de la API REST
+    y tasa de `Packet-In` del controlador.
+-   [ ] Integrar webhooks de Alertmanager hacia FastAPI para reflejar
+    alertas de Prometheus directamente en el panel web.
+-   [ ] Añadir paneles de SLA y disponibilidad histórica en Grafana.
+-   [ ] Validar persistencia de métricas tras reinicio de contenedores.
+
+#### Prueba de salida
+
+Las métricas y alertas persisten tras reiniciar los servicios y las
+alertas disparadas por Prometheus aparecen en el módulo de eventos de
+NETCONTROL.
+
+### Etapa 12 --- Autenticación y roles avanzados
+
+#### Tareas
+
+-   [ ] Migrar el directorio de usuarios a base de datos persistente
+    (SQLite o PostgreSQL) con gestión CRUD desde API.
+-   [ ] Implementar flujo de `refresh token` y revocación de sesiones.
+-   [ ] Añadir interfaz de administración de usuarios y cambio de
+    contraseñas para el rol `administrador`.
+-   [ ] Incorporar roles granulares o permisos por operación (ej.
+    operador de red vs. auditor de solo lectura).
+-   [ ] Ampliar pruebas automatizadas de ciclo de vida de usuarios y
+    expiración de tokens.
+
+#### Prueba de salida
+
+Un administrador puede crear, deshabilitar y cambiar roles de usuarios
+desde el panel sin reiniciar el backend, quedando cada cambio auditado.
+
+## 13.2. Ampliaciones opcionales
+
+### Etapa 13 --- Detección de anomalías
+
+#### Tareas
+
+-   [ ] Recolectar series temporales de tráfico (bytes/s, paquetes/s,
+    `Packet-In`/s y descartes) en ventanas deslizantes.
+-   [ ] Implementar detector estadístico de anomalías (media móvil /
+    z-score o detección de escaneos y ráfagas inusuales).
+-   [ ] Generar eventos y alertas clasificadas por severidad en
+    `/api/v1/events`.
+-   [ ] Proponer reglas de mitigación sugeridas para aprobación manual
+    del administrador (sin bloqueo autónomo no autorizado).
+-   [ ] Probar el detector con tráfico anómalo controlado (`iperf3` /
+    ráfagas ICMP) sin afectar el plano de datos normal.
+
+#### Prueba de salida
+
+Ante tráfico anómalo controlado, el sistema genera una alerta
+identificable con marca temporal y propone una política de mitigación
+aprobable por el administrador.
+
+### Etapa 14 --- Múltiples controladores
+
+#### Tareas
+
+-   [ ] Desplegar una segunda instancia del controlador Ryu en Docker
+    Compose (`controller-1` y `controller-2`).
+-   [ ] Configurar Open vSwitch para conectarse simultáneamente a ambos
+    controladores (`ovs-vsctl set-controller`).
+-   [ ] Implementar negociación de roles OpenFlow 1.3 (`MASTER`,
+    `SLAVE`, `EQUAL`) entre controladores.
+-   [ ] Sincronizar estado lógico de políticas entre ambos controladores.
+-   [ ] Ejecutar prueba de fallo (*failover*) deteniendo el controlador
+    primario y midiendo el tiempo de recuperación.
+
+#### Prueba de salida
+
+Al detener el controlador primario, el controlador secundario asume el
+rol `MASTER` y los hosts mantienen conectividad verificable.
+
+### Etapa 15 --- Gestión distribuida
+
+#### Tareas
+
+-   [ ] Ampliar la topología Mininet a múltiples switches OVS
+    interconectados (ej. `s1`---`s2`---`s3`) y hosts distribuidos.
+-   [ ] Adaptar el backend FastAPI para orquestar políticas transversales
+    en múltiples `dpid` en una sola operación atómica.
+-   [ ] Representar enlaces inter-switch y rutas activas en el diagrama
+    SVG del frontend React.
+-   [ ] Incorporar verificación distribuida en todos los switches
+    involucrados antes de confirmar una política.
+-   [ ] Documentar pruebas de conectividad y reversión en topología
+    multi-switch.
+
+#### Prueba de salida
+
+Una política aplicada desde el panel se instala y verifica de forma
+coordinada en múltiples switches OVS, y su reversión restaura la
+conectividad extremo a extremo.
+
 ## 14. Orden de implementación recomendado
 
 No desarrollar todos los módulos simultáneamente. El orden crítico es:
@@ -330,6 +448,11 @@ No desarrollar todos los módulos simultáneamente. El orden crítico es:
 8.  Seguridad y auditoría.
 9.  Experimentos.
 10. Documentación final.
+11. Prometheus y Grafana avanzados (ampliación recomendada).
+12. Autenticación y roles avanzados (ampliación recomendada).
+13. Detección de anomalías (ampliación opcional).
+14. Múltiples controladores (ampliación opcional).
+15. Gestión distribuida (ampliación opcional).
 
 ## 15. Priorización por alcance
 
@@ -372,6 +495,11 @@ No desarrollar todos los módulos simultáneamente. El orden crítico es:
   H7     Métricas visibles
   H8     Experimentos comparativos completados
   H9     Documentación reproducible
+  H10    Prometheus/Grafana persistentes y alertas en UI
+  H11    Gestión dinámica de usuarios y refresh JWT
+  H12    Detección de anomalías validada con tráfico controlado
+  H13    Failover entre múltiples controladores OpenFlow
+  H14    Orquestación distribuida en topología multi-switch
 
 ## 17. Riesgos y mitigaciones
 
