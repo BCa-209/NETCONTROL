@@ -1,0 +1,58 @@
+{
+  "uid": "netcontrol-sla",
+  "title": "NETCONTROL - SLA, Latencia API y Packet-In",
+  "tags": ["netcontrol", "sdn", "sla"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "SLA Controlador SDN (% 1h)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [{ "expr": "avg_over_time(netcontrol_controller_up[1h]) * 100" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Tasa de eventos Packet-In (pkt/s)",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "rate(netcontrol_controller_packet_in_total[30s])",
+          "legendFormat": "dpid {{dpid}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Latencia promedio API REST (s)",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "rate(netcontrol_api_request_duration_seconds_sum[1m]) / rate(netcontrol_api_request_duration_seconds_count[1m])",
+          "legendFormat": "{{method}} {{path}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Bytes por flujo OpenFlow",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "Prometheus" },
+      "targets": [
+        {
+          "expr": "netcontrol_flow_bytes",
+          "legendFormat": "dpid {{dpid}} prio {{priority}} ({{cookie}})"
+        }
+      ]
+    }
+  ]
+}

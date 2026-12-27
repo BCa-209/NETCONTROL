@@ -94,3 +94,10 @@ class RyuClient:
 
     async def delete_flow_entries(self, payload: Dict[str, Any]) -> None:
         await self._post("/stats/flowentry/delete", payload)
+
+    async def get_controller_stats(self) -> Dict[str, Any]:
+        try:
+            data = await self._get("/netcontrol/stats")
+            return dict(data) if isinstance(data, dict) else {}
+        except ControllerResponseError:
+            return {}

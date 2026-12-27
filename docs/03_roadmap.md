@@ -337,14 +337,14 @@ utilizando la documentación.
 
 #### Tareas
 
--   [ ] Configurar almacenamiento persistente para Prometheus (TSDB en
+-   [x] Configurar almacenamiento persistente para Prometheus (TSDB en
     volumen Docker) y Grafana (dashboards y preferencias).
--   [ ] Incorporar métricas por flujo OpenFlow, latencia de la API REST
+-   [x] Incorporar métricas por flujo OpenFlow, latencia de la API REST
     y tasa de `Packet-In` del controlador.
--   [ ] Integrar webhooks de Alertmanager hacia FastAPI para reflejar
+-   [x] Integrar webhooks de Alertmanager hacia FastAPI para reflejar
     alertas de Prometheus directamente en el panel web.
--   [ ] Añadir paneles de SLA y disponibilidad histórica en Grafana.
--   [ ] Validar persistencia de métricas tras reinicio de contenedores.
+-   [x] Añadir paneles de SLA y disponibilidad histórica en Grafana.
+-   [x] Validar persistencia de métricas tras reinicio de contenedores.
 
 #### Prueba de salida
 

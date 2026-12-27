@@ -1,0 +1,14 @@
+global:
+  resolve_timeout: 1m
+
+route:
+  receiver: "netcontrol-webhook"
+  group_wait: 5s
+  group_interval: 15s
+  repeat_interval: 1m
+
+receivers:
+  - name: "netcontrol-webhook"
+    webhook_configs:
+      - url: "http://backend:8001/api/v1/alerts/webhook"
+        send_resolved: true

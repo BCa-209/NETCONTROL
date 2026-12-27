@@ -1,7 +1,8 @@
 """Punto de entrada de la API REST de NETCONTROL (FastAPI)."""
 
+import time
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -50,8 +51,22 @@ from app.schemas import (
 app = FastAPI(
     title="NETCONTROL API",
     description="API REST para administración, monitorización y automatización de redes SDN.",
-    version="0.4.0",
+    version="0.11.0",
 )
+
+
+@app.middleware("http")
+async def track_api_metrics(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    if request.url.path != "/metrics":
+        metrics_collector.record_api_request(
+            method=request.method,
+            path=request.url.path,
+            status=response.status_code,
+            duration_s=time.perf_counter() - start,
+        )
+    return response
 
 
 def get_ryu_client() -> RyuClient:
@@ -534,3 +549,22 @@ async def metrics_summary(
     """Resumen JSON de métricas reales recolectadas desde el plano de datos."""
     _, summary = await metrics_collector.collect(ryu)
     return summary
+
+
+@app.post("/api/v1/alerts/webhook", tags=["Observabilidad"])
+async def alertmanager_webhook(payload: Dict[str, Any]) -> dict:
+    """Recibe notificaciones webhook desde Alertmanager y las registra en eventos."""
+    alerts = payload.get("alerts", [])
+    if not isinstance(alerts, list):
+        raise HTTPException(status_code=400, detail="Formato de alertas inválido")
+    count = metrics_collector.record_alert_webhook(alerts)
+    return {"status": "received", "processed": count}
+
+
+@app.get("/api/v1/alerts", tags=["Observabilidad"])
+async def list_alerts(
+    _user: Dict[str, str] = Depends(get_current_user),
+) -> dict:
+    """Lista las alertas recientes recibidas desde Alertmanager."""
+    alerts = metrics_collector.get_recent_alerts()
+    return {"alerts": alerts, "total": len(alerts)}

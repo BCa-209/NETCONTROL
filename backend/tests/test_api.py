@@ -20,7 +20,10 @@ class FakeRyuClient:
         return [1]
 
     async def get_flows(self, dpid: int):
-        return [{"priority": 1, "match": {"in_port": 1}, "actions": ["OUTPUT:2"]}]
+        return [{"priority": 1, "cookie": 0, "packet_count": 10, "byte_count": 900, "match": {"in_port": 1}, "actions": ["OUTPUT:2"]}]
+
+    async def get_controller_stats(self):
+        return {"packet_in_total": 5, "packet_in_by_dpid": {"1": 5}}
 
     async def get_ports(self, dpid: int):
         return [{"port_no": 1, "rx_bytes": 1200, "tx_bytes": 800, "rx_packets": 12, "tx_packets": 8, "rx_dropped": 0, "tx_dropped": 0, "rx_errors": 0, "tx_errors": 0}]
@@ -136,10 +139,31 @@ def test_topology_and_nodes_and_flows():
         assert metrics.status_code == 200
         assert "netcontrol_controller_up 1.0" in metrics.text
         assert 'netcontrol_port_rx_bytes{dpid="1",port="1"} 1200.0' in metrics.text
+        assert 'netcontrol_controller_packet_in_total{dpid="1"} 5.0' in metrics.text
+        assert "netcontrol_api_requests_total" in metrics.text
 
         summary = client.get("/api/v1/metrics/summary")
         assert summary.status_code == 200
         assert summary.json()["controller_up"] is True
         assert len(summary.json()["ports"]) == 1
+        assert summary.json()["packet_in_by_dpid"]["1"] == 5
+
+        wh = client.post(
+            "/api/v1/alerts/webhook",
+            json={
+                "alerts": [
+                    {
+                        "status": "firing",
+                        "labels": {"alertname": "NetcontrolControllerDown", "severity": "critical"},
+                        "annotations": {"summary": "Controlador caído"},
+                    }
+                ]
+            },
+        )
+        assert wh.status_code == 200
+        assert wh.json()["processed"] == 1
+        alerts_res = client.get("/api/v1/alerts")
+        assert alerts_res.status_code == 200
+        assert alerts_res.json()["total"] == 1
     finally:
         app.dependency_overrides.clear()

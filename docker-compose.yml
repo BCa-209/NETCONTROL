@@ -113,11 +113,31 @@ services:
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.retention.time=2d"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
     mem_limit: 256m
     cpus: 0.5
+    networks:
+      - netcontrol-net
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: netcontrol-alertmanager
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${ALERTMANAGER_PORT:-9093}:9093"
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+    mem_limit: 128m
+    cpus: 0.25
     networks:
       - netcontrol-net
     restart: unless-stopped
@@ -136,6 +156,7 @@ services:
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
     mem_limit: 256m
     cpus: 0.5
     networks:
@@ -144,6 +165,8 @@ services:
 
 volumes:
   netcontrol-data:
+  prometheus-data:
+  grafana-data:
 
 networks:
   netcontrol-net:
