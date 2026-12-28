@@ -14,7 +14,7 @@ service openvswitch-switch start
 echo "[switch] Limpiando estado previo de Mininet..."
 mn -c >/dev/null 2>&1 || true
 
-PROFILE="${TOPOLOGY_PROFILE:-distributed}"
+PROFILE="${TOPOLOGY_PROFILE:-hierarchical3}"
 MODE="${TOPOLOGY_MODE:-standalone}"
 CTRL_HOST="${CONTROLLER_HOST:-controller}"
 CTRL_PORT="${CONTROLLER_PORT:-6653}"

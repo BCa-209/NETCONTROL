@@ -1,4 +1,4 @@
-"""Definición reproducible de topologías de NETCONTROL en Mininet (mínima y distribuida)."""
+"""Definición reproducible de topologías de NETCONTROL en Mininet."""
 
 import argparse
 import os
@@ -19,7 +19,7 @@ class NetcontrolMinimalTopo(Topo):
     """Topología mínima: 1 switch Open vSwitch (s1) y 2 hosts (h1, h2)."""
 
     def build(self) -> None:
-        s1 = self.addSwitch("s1")
+        s1 = self.addSwitch("s1", dpid="0000000000000001")
         h1 = self.addHost("h1", ip="10.0.0.1/24", mac="00:00:00:00:00:01")
         h2 = self.addHost("h2", ip="10.0.0.2/24", mac="00:00:00:00:00:02")
 
@@ -28,7 +28,7 @@ class NetcontrolMinimalTopo(Topo):
 
 
 class NetcontrolDistributedTopo(Topo):
-    """Topología distribuida multi-switch: s1---s2---s3 con hosts h1, h2, h3."""
+    """Topología distribuida lineal: s1---s2---s3 con hosts h1, h2, h3."""
 
     def build(self) -> None:
         s1 = self.addSwitch("s1", dpid="0000000000000001")
@@ -46,13 +46,60 @@ class NetcontrolDistributedTopo(Topo):
         self.addLink(s2, s3)
 
 
+class NetcontrolHierarchical3Topo(Topo):
+    """Topología jerárquica de 3 capas (Núcleo, Distribución, Acceso) sin bucles L2.
+
+    - Capa Núcleo: s1 (dpid 1)
+    - Capa Distribución: s2 (dpid 2), s3 (dpid 3)
+    - Capa Acceso: s4 (dpid 4), s5 (dpid 5), s6 (dpid 6), s7 (dpid 7)
+    - Hosts: h1..h6 (10.0.0.1/24 .. 10.0.0.6/24)
+    """
+
+    def build(self) -> None:
+        # Capa 1: Núcleo
+        s1 = self.addSwitch("s1", dpid="0000000000000001")
+
+        # Capa 2: Distribución
+        s2 = self.addSwitch("s2", dpid="0000000000000002")
+        s3 = self.addSwitch("s3", dpid="0000000000000003")
+
+        # Capa 3: Acceso
+        s4 = self.addSwitch("s4", dpid="0000000000000004")
+        s5 = self.addSwitch("s5", dpid="0000000000000005")
+        s6 = self.addSwitch("s6", dpid="0000000000000006")
+        s7 = self.addSwitch("s7", dpid="0000000000000007")
+
+        # Enlaces jerárquicos (árbol libre de bucles)
+        self.addLink(s1, s2)
+        self.addLink(s1, s3)
+        self.addLink(s2, s4)
+        self.addLink(s2, s5)
+        self.addLink(s3, s6)
+        self.addLink(s3, s7)
+
+        # Hosts en capa de acceso
+        h1 = self.addHost("h1", ip="10.0.0.1/24", mac="00:00:00:00:00:01")
+        h2 = self.addHost("h2", ip="10.0.0.2/24", mac="00:00:00:00:00:02")
+        h3 = self.addHost("h3", ip="10.0.0.3/24", mac="00:00:00:00:00:03")
+        h4 = self.addHost("h4", ip="10.0.0.4/24", mac="00:00:00:00:00:04")
+        h5 = self.addHost("h5", ip="10.0.0.5/24", mac="00:00:00:00:00:05")
+        h6 = self.addHost("h6", ip="10.0.0.6/24", mac="00:00:00:00:00:06")
+
+        self.addLink(h1, s4)
+        self.addLink(h2, s4)
+        self.addLink(h3, s5)
+        self.addLink(h4, s6)
+        self.addLink(h5, s7)
+        self.addLink(h6, s7)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Topología NETCONTROL")
     parser.add_argument(
         "--profile",
-        choices=["minimal", "distributed"],
-        default=os.getenv("TOPOLOGY_PROFILE", "distributed"),
-        help="minimal (1 switch, 2 hosts) o distributed (3 switches s1-s2-s3, 3 hosts)",
+        choices=["minimal", "distributed", "hierarchical3"],
+        default=os.getenv("TOPOLOGY_PROFILE", "hierarchical3"),
+        help="minimal (1 switch), distributed (3 switches) o hierarchical3 (7 switches, 3 capas)",
     )
     parser.add_argument(
         "--mode",
@@ -92,11 +139,12 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     setLogLevel("info")
     args = parse_args()
-    topo = (
-        NetcontrolDistributedTopo()
-        if args.profile == "distributed"
-        else NetcontrolMinimalTopo()
-    )
+    if args.profile == "hierarchical3":
+        topo = NetcontrolHierarchical3Topo()
+    elif args.profile == "distributed":
+        topo = NetcontrolDistributedTopo()
+    else:
+        topo = NetcontrolMinimalTopo()
 
     if args.mode == "standalone":
         net = Mininet(

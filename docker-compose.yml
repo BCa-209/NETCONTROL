@@ -61,7 +61,7 @@ services:
     volumes:
       - /lib/modules:/lib/modules:ro
     environment:
-      - TOPOLOGY_PROFILE=${TOPOLOGY_PROFILE:-distributed}
+      - TOPOLOGY_PROFILE=${TOPOLOGY_PROFILE:-hierarchical3}
       - TOPOLOGY_MODE=${TOPOLOGY_MODE:-controller}
       - CONTROLLER_HOST=${CONTROLLER_HOST:-controller}
       - CONTROLLER_HOSTS=${CONTROLLER_HOSTS:-controller,controller-2}

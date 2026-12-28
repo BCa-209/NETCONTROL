@@ -18,7 +18,8 @@ WORKDIR /app
 COPY topology.py /app/topology.py
 COPY entrypoint.sh /app/entrypoint.sh
 COPY verify_lab.sh /app/verify_lab.sh
+COPY sim_traffic.sh /app/sim_traffic.sh
 
-RUN sed -i 's/\r$//' /app/entrypoint.sh /app/verify_lab.sh && chmod +x /app/entrypoint.sh /app/verify_lab.sh
+RUN sed -i 's/\r$//' /app/entrypoint.sh /app/verify_lab.sh /app/sim_traffic.sh && chmod +x /app/entrypoint.sh /app/verify_lab.sh /app/sim_traffic.sh
 
 ENTRYPOINT ["/app/entrypoint.sh"]
